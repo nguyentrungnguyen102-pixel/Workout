@@ -19,6 +19,7 @@ import { toggleFavorite, sortWithFavoritesFirst } from '../lib/favorites';
 import { sumThisWeek } from '../lib/dayTimeline';
 import { todayString } from '../lib/date';
 import { buildRecoveryInsight } from '../lib/recovery';
+import { recapPromptYm, ymLabel } from '../lib/monthlyReport';
 import WeeklyPlanCard from '../components/WeeklyPlanCard';
 import QuoteBanner from '../components/QuoteBanner';
 import ExerciseIcon from '../components/ExerciseIcon';
@@ -1222,6 +1223,7 @@ export default function QuickAddPage() {
   };
 
   const todayDateStr = todayString();
+  const recapYm = recapPromptYm(recentLogs, todayDateStr);
 
   return (
     <div className="px-4 md:px-8 pt-4 md:pt-6 pb-24">
@@ -1309,6 +1311,19 @@ export default function QuickAddPage() {
 
       {/* Recovery nudge — only renders once a rest day is actually worth suggesting */}
       <RecoveryBanner recentLogs={recentLogs} todayDateStr={todayDateStr} />
+
+      {/* Monthly recap nudge — first 7 days of a month, if last month has sessions */}
+      {recapYm && (
+        <button onClick={() => navigate(`/stats/monthly?m=${recapYm}`)} data-testid="monthly-recap-banner"
+          className="w-full flex items-center gap-3 bg-primary-light border border-primary/30 rounded-xl px-3 py-2.5 mb-3 text-left">
+          <span className="text-xl">📅</span>
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-text-main text-sm truncate">Báo cáo {ymLabel(recapYm).toLowerCase()} đã sẵn sàng</p>
+            <p className="text-xs text-text-secondary truncate">Xem lại số buổi, kỷ lục mới và so với tháng trước</p>
+          </div>
+          <ChevronRight size={16} className="text-primary flex-shrink-0" />
+        </button>
+      )}
 
       {/* Weekly plan score: this week vs last week + breakdown + tip */}
       <WeeklyPlanCard logs={recentLogs} profile={profile} />
