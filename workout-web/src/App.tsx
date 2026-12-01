@@ -15,6 +15,7 @@ import CriteriaPage from './pages/CriteriaPage';
 import StatsPage from './pages/StatsPage';
 import ExerciseProgressPage from './pages/ExerciseProgressPage';
 import RecordsPage from './pages/RecordsPage';
+import MonthlyReportPage from './pages/MonthlyReportPage';
 import SettingsPage from './pages/SettingsPage';
 import ProgramsPage from './pages/ProgramsPage';
 import ProgramDetailPage from './pages/ProgramDetailPage';
@@ -74,6 +75,7 @@ export default function App() {
             <Route path="body" element={<Navigate to="/settings/body" replace />} />
             <Route path="stats" element={<StatsPage />} />
             <Route path="stats/records" element={<RecordsPage />} />
+            <Route path="stats/monthly" element={<MonthlyReportPage />} />
             <Route path="stats/exercise/:presetId" element={<ExerciseProgressPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="settings/body" element={<BodyPage />} />

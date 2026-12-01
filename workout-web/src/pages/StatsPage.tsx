@@ -432,6 +432,16 @@ export default function StatsPage() {
       {/* ═══════════════════════ Tổng quan ═══════════════════════ */}
       <SectionHeader title="Tổng quan" />
 
+      {/* Monthly recap entry (v2.37.0) — Hevy-style "Monthly Report" */}
+      <button onClick={() => navigate('/stats/monthly')} data-testid="open-monthly-report"
+        className="w-full flex items-center justify-between gap-3 bg-card border border-border rounded-2xl p-4 mb-4 hover:border-primary/40 transition-colors text-left">
+        <div className="min-w-0">
+          <p className="font-bold text-text-main text-sm">📅 Báo cáo tháng</p>
+          <p className="text-xs text-text-secondary mt-0.5 truncate">Tổng kết buổi tập, kỷ lục mới, nhóm cơ — so với tháng trước</p>
+        </div>
+        <ChevronRight size={18} className="text-text-secondary flex-shrink-0" />
+      </button>
+
       {/* KPI strip */}
       <div className="grid grid-cols-3 gap-2 mb-4">
         <div className="bg-card border border-border rounded-2xl p-3 text-center">
