@@ -25,14 +25,12 @@ import ExerciseIcon from '../components/ExerciseIcon';
 import MuscleRecoveryCard from '../components/MuscleRecoveryCard';
 import SwapExerciseSheet from '../components/SwapExerciseSheet';
 import { buildSwappedEntry } from '../lib/exerciseSwap';
+import { foldVi } from '../lib/search';
 
 // Strips Vietnamese diacritics for accent-insensitive search matching
 // (e.g. "gap bung" should still find "Gập bụng").
 function normalize(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
+  return foldVi(s);
 }
 
 function toLocalInput(d: Date): string {

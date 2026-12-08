@@ -3,6 +3,7 @@ import { X, Search } from 'lucide-react';
 import { ExerciseEntry, WorkoutLog, WorkoutPreset } from '../types/workout';
 import { findSwapCandidates } from '../lib/exerciseSwap';
 import ExerciseIcon from './ExerciseIcon';
+import { matchesSearch } from '../lib/search';
 
 interface SwapExerciseSheetProps {
   entry: ExerciseEntry;
@@ -12,10 +13,6 @@ interface SwapExerciseSheetProps {
   recentLogs: WorkoutLog[];
   onPick: (preset: WorkoutPreset) => void;
   onClose: () => void;
-}
-
-function normalize(s: string): string {
-  return s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 }
 
 // Bottom sheet (Hevy "Replace exercise") opened from the ⇄ button on a draft
@@ -37,9 +34,7 @@ export default function SwapExerciseSheet({ entry, presets, excludeIds, favorite
   );
 
   const shown = useMemo(() => {
-    const nq = normalize(q.trim());
-    if (!nq) return candidates;
-    return candidates.filter((c) => normalize(`${c.preset.nameVi} ${c.preset.name}`).includes(nq));
+    return candidates.filter((c) => matchesSearch(q, c.preset.nameVi, c.preset.name));
   }, [candidates, q]);
 
   return (

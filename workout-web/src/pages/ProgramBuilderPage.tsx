@@ -15,6 +15,7 @@ import {
 } from '../lib/customProgram';
 import { ProgramDay, ProgramDifficulty, ProgramExercise, WorkoutProgram } from '../types/program';
 import { WorkoutPreset } from '../types/workout';
+import { matchesSearch } from '../lib/search';
 
 const EMOJI_OPTIONS = ['🏋️', '💪', '🔥', '⚡', '🧘', '🦵', '🏃', '🔰', '🤸', '🎯'];
 const DIFFICULTIES: ProgramDifficulty[] = ['beginner', 'intermediate', 'advanced'];
@@ -71,10 +72,7 @@ export default function ProgramBuilderPage() {
   );
 
   const filteredPresets = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = q
-      ? allPresets.filter((p) => p.nameVi.toLowerCase().includes(q) || p.name.toLowerCase().includes(q))
-      : allPresets;
+    const list = allPresets.filter((p) => matchesSearch(search, p.nameVi, p.name));
     return list.slice(0, 30);
   }, [allPresets, search]);
 

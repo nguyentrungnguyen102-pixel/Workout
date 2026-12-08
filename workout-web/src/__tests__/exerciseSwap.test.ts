@@ -157,3 +157,17 @@ describe('workoutStore.replaceExercise', () => {
     expect(useWorkoutStore.getState().draft).toBe(before);
   });
 });
+
+import { foldVi, matchesSearch } from '../lib/search';
+describe('Vietnamese accent-insensitive search', () => {
+  it('folds đ/Đ to d (NFD alone leaves them untouched)', () => {
+    expect(foldVi('Hít đất')).toBe('hit dat');
+    expect(foldVi('ĐẠP XE')).toBe('dap xe');
+  });
+  it('matches across any field, empty query matches all', () => {
+    expect(matchesSearch('hit dat', 'Hít đất', 'Push Up')).toBe(true);
+    expect(matchesSearch('push', 'Hít đất', 'Push Up')).toBe(true);
+    expect(matchesSearch('  ', 'x')).toBe(true);
+    expect(matchesSearch('keo xa', 'Hít đất', undefined)).toBe(false);
+  });
+});

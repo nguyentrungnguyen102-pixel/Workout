@@ -14,6 +14,7 @@ import ExerciseIcon from '../components/ExerciseIcon';
 import { logsToCSV, buildBackupPayload, downloadTextFile } from '../lib/exportData';
 import { todayString } from '../lib/date';
 import { useThemeStore } from '../stores/themeStore';
+import { matchesSearch } from '../lib/search';
 import { Theme } from '../lib/theme';
 
 export default function SettingsPage() {
@@ -226,10 +227,7 @@ export default function SettingsPage() {
   // they can't be added as a goal at all.
   const goalablePresets = SYSTEM_PRESETS.filter(p => p.category !== 'sport');
   const filteredPresets = goalSearch.trim()
-    ? goalablePresets.filter(p =>
-        p.nameVi.toLowerCase().includes(goalSearch.toLowerCase()) ||
-        p.name.toLowerCase().includes(goalSearch.toLowerCase())
-      )
+    ? goalablePresets.filter(p => matchesSearch(goalSearch, p.nameVi, p.name))
     : goalablePresets.slice(0, 8);
 
   const selectedPreset = SYSTEM_PRESETS.find(p => p.id === newGoalPresetId);
