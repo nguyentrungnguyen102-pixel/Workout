@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, ChevronRight, Flame, Target, ChevronDown, ChevronUp, Plus, Trash2, Search, Info, Star } from 'lucide-react';
+import { X, ChevronRight, Flame, Target, ChevronDown, ChevronUp, Plus, Trash2, Search, Info, Star, ArrowLeftRight } from 'lucide-react';
 import { useUserStore } from '../stores/userStore';
 import { useWorkoutStore } from '../stores/workoutStore';
 import { useProgramStore } from '../stores/programStore';
@@ -23,14 +23,14 @@ import WeeklyPlanCard from '../components/WeeklyPlanCard';
 import QuoteBanner from '../components/QuoteBanner';
 import ExerciseIcon from '../components/ExerciseIcon';
 import MuscleRecoveryCard from '../components/MuscleRecoveryCard';
+import SwapExerciseSheet from '../components/SwapExerciseSheet';
+import { buildSwappedEntry } from '../lib/exerciseSwap';
+import { foldVi } from '../lib/search';
 
 // Strips Vietnamese diacritics for accent-insensitive search matching
 // (e.g. "gap bung" should still find "Gập bụng").
 function normalize(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
+  return foldVi(s);
 }
 
 function toLocalInput(d: Date): string {
@@ -289,11 +289,19 @@ function ExerciseGuideModal({ preset, guide, onClose }: ExerciseGuideModalProps)
 interface WorkoutSummaryModalProps {
   onClose: () => void;
   uid: string;
+  // System + custom presets and recent history — used by "Thay bài" to rank
+  // same-muscle alternatives and pre-fill the swapped-in exercise.
+  presets: WorkoutPreset[];
+  recentLogs: WorkoutLog[];
+  favoriteIds?: string[];
 }
 
-function WorkoutSummaryModal({ onClose, uid }: WorkoutSummaryModalProps) {
+function WorkoutSummaryModal({ onClose, uid, presets, recentLogs, favoriteIds }: WorkoutSummaryModalProps) {
   const navigate = useNavigate();
-  const { draft, removeExercise, updateExercise, setNotes, setLocation, setStartedAt, logWorkout, isLogging, editingLogId, cancelEdit } = useWorkoutStore();
+  const { draft, removeExercise, updateExercise, replaceExercise, setNotes, setLocation, setStartedAt, logWorkout, isLogging, editingLogId, cancelEdit } = useWorkoutStore();
+  const [swapPresetId, setSwapPresetId] = useState<string | null>(null);
+  const swapEntry = swapPresetId ? draft.exercises.find((e) => e.presetId === swapPresetId) ?? null : null;
+  const draftPresetIds = useMemo(() => draft.exercises.map((e) => e.presetId), [draft.exercises]);
   const [toast, setToast] = useState('');
   // Ref (not state) holds the pending timer so a fast second toast can clear
   // the first toast's timeout before it fires and clears the newer message.
@@ -340,6 +348,16 @@ function WorkoutSummaryModal({ onClose, uid }: WorkoutSummaryModalProps) {
   // Chip bases are frozen per exercise at first render so tapping a chip
   // doesn't shift the whole row to recompute around the new value.
   const chipBaseRef = useRef<Map<string, number>>(new Map());
+
+  const handleSwapPick = (preset: WorkoutPreset) => {
+    if (!swapEntry) return;
+    const next = buildSwappedEntry(swapEntry, preset, findLastExerciseEntry(recentLogs, preset.id));
+    replaceExercise(swapEntry.presetId, next);
+    chipBaseRef.current.delete(swapEntry.presetId);
+    chipBaseRef.current.delete(preset.id);
+    setSwapPresetId(null);
+    showToast(`Đã thay bằng ${preset.nameVi} ⇄`);
+  };
   const renderQuickChips = (ex: ExerciseEntry) => {
     type Chip = { key: string; label: string; active: boolean; onClick: () => void };
     let chips: Chip[] = [];
@@ -465,10 +483,16 @@ function WorkoutSummaryModal({ onClose, uid }: WorkoutSummaryModalProps) {
                       {CATEGORY_LABELS[ex.category] || ex.category}
                     </span>
                   </div>
-                  <button onClick={() => removeExercise(ex.presetId)}
-                    className="p-1.5 rounded-full hover:bg-danger-light text-text-secondary hover:text-danger transition-colors">
-                    <X size={16} />
-                  </button>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <button onClick={() => setSwapPresetId(ex.presetId)} aria-label={`Thay bài ${ex.name}`} title="Thay bài"
+                      className="p-1.5 rounded-full hover:bg-primary-light text-text-secondary hover:text-primary transition-colors">
+                      <ArrowLeftRight size={16} />
+                    </button>
+                    <button onClick={() => removeExercise(ex.presetId)} aria-label={`Xoá ${ex.name}`}
+                      className="p-1.5 rounded-full hover:bg-danger-light text-text-secondary hover:text-danger transition-colors">
+                      <X size={16} />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
@@ -583,6 +607,18 @@ function WorkoutSummaryModal({ onClose, uid }: WorkoutSummaryModalProps) {
         </div>
 
       </div>
+
+      {swapEntry && (
+        <SwapExerciseSheet
+          entry={swapEntry}
+          presets={presets}
+          excludeIds={draftPresetIds}
+          favoriteIds={favoriteIds}
+          recentLogs={recentLogs}
+          onPick={handleSwapPick}
+          onClose={() => setSwapPresetId(null)}
+        />
+      )}
 
       <div className="px-4 py-4 border-t border-border bg-card">
         <button onClick={handleLog} disabled={isLogging || draft.exercises.length === 0}
@@ -1234,7 +1270,8 @@ export default function QuickAddPage() {
       )}
 
       {showModal && uid && (
-        <WorkoutSummaryModal onClose={() => setShowModal(false)} uid={uid} />
+        <WorkoutSummaryModal onClose={() => setShowModal(false)} uid={uid}
+          presets={allPresets} recentLogs={recentLogs} favoriteIds={favoriteIds} />
       )}
 
       {showCreateModal && uid && (
