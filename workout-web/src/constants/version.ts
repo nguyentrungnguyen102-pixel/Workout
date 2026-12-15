@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.33.0';
+export const APP_VERSION = '2.39.0';
 
 // Lich su phien ban chinh thuc (sau dot don nhanh 14/07/2026 — gop cac
 // nang cap tot nhat tu cac nhanh phien hang ngay vao mot ban duy nhat).
@@ -50,4 +50,5 @@ export const PHASE_HISTORY = [
   { version: '2.31.0', phase: 15, summary: 'Chương trình tự tạo (Custom Program Builder) — tự đặt tên/emoji/độ khó, chọn bài cho từng buổi, lưu vào hồ sơ riêng bên cạnh chương trình có sẵn, Sửa/Xoá được; buổi tập dang dở (đã thêm bài nhưng chưa lưu) nay tự lưu qua localStorage, khôi phục lại kèm banner nhắc nếu lỡ tải lại trang hoặc đóng tab' },
   { version: '2.32.0', phase: 15, summary: 'Thẻ "🔋 Hồi phục nhóm cơ" ở trang chủ (nhóm cơ nào vừa tập/đang hồi phục/sẵn sàng tập lại) + banner "Nghỉ ngơi thông minh" nhắc nghỉ khi tập liên tục nhiều ngày không nghỉ; huy hiệu "Buổi tạ đơn" mới trong Thành tựu + fix huy hiệu "Đa dạng nhóm cơ" tính sai mốc tối đa (hard-code 6 trong khi app đã có 7 category từ lâu)' },
   { version: '2.33.0', phase: 16, summary: 'Mở rộng kho câu quote động lực từ 210 lên 300 câu song ngữ Anh–Việt kèm tác giả; fix lặp quote Telegram — trước đây chọn bằng Math.random() thuần không có bộ nhớ nên có thể trùng câu giữa các lần gửi gần nhau, nay chọn quyết định theo ngày + loại tin nhắn (xoay hết 300 câu trước khi lặp lại, ~100 ngày ở nhịp gửi thực tế) và không lặp giữa tin sáng/tối cùng ngày' },
+  { version: '2.39.0', phase: 22, summary: 'Buổi tạ đơn gợi ý hôm nay (kiểu Fitbod) ở trang Tập — tự sinh buổi 5 bài tạ đơn tại nhà cho các nhóm cơ đã hồi phục (nghỉ ≥ 2 ngày, ưu tiên nhóm nghỉ lâu nhất), tránh lặp bài vừa tập trong 3 ngày, số reps/tạ lấy theo lần tập trước; bấm "Bắt đầu buổi này" để nạp vào buổi đang ghi, "Đổi bài khác" để xáo lại; gợi ý ngày nghỉ khi mọi nhóm cơ vừa tập. Gỡ hẳn nhắc tập Telegram (workflow cron GitHub Actions chạy thất thường — chỉ ~2 lần/ngày dù hẹn 30 phút — + script + mục cài đặt trong app)' },
 ] as const;

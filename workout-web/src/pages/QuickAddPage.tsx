@@ -23,6 +23,7 @@ import WeeklyPlanCard from '../components/WeeklyPlanCard';
 import QuoteBanner from '../components/QuoteBanner';
 import ExerciseIcon from '../components/ExerciseIcon';
 import MuscleRecoveryCard from '../components/MuscleRecoveryCard';
+import DailyWorkoutCard from '../components/DailyWorkoutCard';
 
 // Strips Vietnamese diacritics for accent-insensitive search matching
 // (e.g. "gap bung" should still find "Gập bụng").
@@ -1022,7 +1023,7 @@ function ProgramSuggestionCard({ templates }: ProgramSuggestionCardProps) {
 export default function QuickAddPage() {
   const navigate = useNavigate();
   const { profile, firebaseUser, updateProfile } = useUserStore();
-  const { draft, draftResumed, dismissDraftResumed, resetDraft, todayLog, yesterdayLog, recentLogs, addExercise, updateExercise, setDraftFromLog, loadRecentLogs, newPRs, clearNewPRs } = useWorkoutStore();
+  const { draft, draftResumed, dismissDraftResumed, resetDraft, todayLog, yesterdayLog, recentLogs, addExercise, updateExercise, setDraftFromLog, setDraftFromExercises, loadRecentLogs, newPRs, clearNewPRs } = useWorkoutStore();
   const { activeState, loadActiveProgram, getTodayDay } = useProgramStore();
   const [activeCategory, setActiveCategory] = useState<Category>('all');
   const [q, setQ] = useState('');
@@ -1319,6 +1320,18 @@ export default function QuickAddPage() {
 
       {/* Muscle recovery — which groups are ready to train today */}
       <MuscleRecoveryCard recentLogs={recentLogs} />
+
+      {/* Generated home dumbbell session for today's recovered groups */}
+      <DailyWorkoutCard
+        recentLogs={recentLogs}
+        todayDateStr={todayDateStr}
+        hasDraft={draft.exercises.length > 0}
+        trainedToday={!!todayLog}
+        onStart={(exercises) => {
+          setDraftFromExercises(exercises);
+          setShowModal(true);
+        }}
+      />
 
       {/* Goals strip */}
       <GoalsStrip
