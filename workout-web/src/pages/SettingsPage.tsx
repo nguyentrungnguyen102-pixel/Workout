@@ -15,6 +15,14 @@ import { logsToCSV, buildBackupPayload, downloadTextFile } from '../lib/exportDa
 import { todayString } from '../lib/date';
 import { useThemeStore } from '../stores/themeStore';
 import { Theme } from '../lib/theme';
+import {
+  COMMON_DUMBBELL_WEIGHTS,
+  DUMBBELL_SET_PRESETS,
+  formatDumbbellSet,
+  normalizeDumbbellWeights,
+  parseDumbbellWeightsText,
+  toggleDumbbellWeight,
+} from '../lib/dumbbellSet';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
@@ -38,6 +46,11 @@ export default function SettingsPage() {
   const [goalWeightKg, setGoalWeightKg] = useState(profile?.goalWeightKg ? String(profile.goalWeightKg) : '');
   const [savingPhysical, setSavingPhysical] = useState(false);
 
+  // Home dumbbell set (lib/dumbbellSet.ts)
+  const [dumbbellWeights, setDumbbellWeights] = useState<number[]>(normalizeDumbbellWeights(profile?.dumbbellWeights));
+  const [customWeightText, setCustomWeightText] = useState('');
+  const [savingDumbbells, setSavingDumbbells] = useState(false);
+
   // Exercise goals state
   const [goals, setGoals] = useState<ExerciseGoal[]>(profile?.exerciseGoals || []);
   const [showAddGoal, setShowAddGoal] = useState(false);
@@ -60,6 +73,7 @@ export default function SettingsPage() {
       setBirthYear(profile.birthYear ? String(profile.birthYear) : '');
       setHeightCm(profile.heightCm ? String(profile.heightCm) : '');
       setGoalWeightKg(profile.goalWeightKg ? String(profile.goalWeightKg) : '');
+      setDumbbellWeights(normalizeDumbbellWeights(profile.dumbbellWeights));
     }
   }, [profile]);
 
@@ -125,6 +139,26 @@ export default function SettingsPage() {
       showToast('Lỗi lưu');
     } finally {
       setSavingPhysical(false);
+    }
+  };
+
+  const handleAddCustomWeights = () => {
+    const parsed = parseDumbbellWeightsText(customWeightText);
+    if (parsed.length === 0) { showToast('Nhập số kg hợp lệ, VD: 3, 5.5'); return; }
+    setDumbbellWeights((cur) => normalizeDumbbellWeights([...cur, ...parsed]));
+    setCustomWeightText('');
+  };
+
+  const handleSaveDumbbells = async () => {
+    if (!uid) return;
+    setSavingDumbbells(true);
+    try {
+      await updateProfile(uid, { dumbbellWeights: normalizeDumbbellWeights(dumbbellWeights) });
+      showToast('Đã lưu bộ tạ! 🏋️');
+    } catch {
+      showToast('Lỗi lưu');
+    } finally {
+      setSavingDumbbells(false);
     }
   };
 
@@ -417,6 +451,59 @@ export default function SettingsPage() {
             Lưu
           </button>
         </div>
+      </div>
+
+      {/* Home dumbbell set — weights the user actually owns. Drives the
+          weight chips + "next step up" hint on the logging screen. */}
+      <div id="dumbbell-set" className="bg-card rounded-2xl border border-border p-4 mb-4">
+        <p className="text-xs font-semibold text-text-secondary mb-1">🏋️ BỘ TẠ ĐƠN TẠI NHÀ</p>
+        <p className="text-xs text-text-secondary mb-3">
+          Chọn các mức tạ bạn đang có — màn hình Ghi buổi tập chỉ gợi ý đúng những mức này.
+        </p>
+        <p className="text-sm font-bold text-text-main mb-3" data-testid="dumbbell-summary">{formatDumbbellSet(dumbbellWeights)}</p>
+
+        <p className="text-xs text-text-secondary mb-1.5">Chọn nhanh</p>
+        <div className="grid grid-cols-2 gap-2 mb-3">
+          {DUMBBELL_SET_PRESETS.map((p) => (
+            <button key={p.id} type="button" onClick={() => setDumbbellWeights(p.weights)}
+              className="text-left px-3 py-2 rounded-xl border border-border bg-card-2 hover:border-primary transition-colors">
+              <span className="block text-xs font-bold text-text-main">{p.label}</span>
+              <span className="block text-[11px] text-text-secondary">{p.hint}</span>
+            </button>
+          ))}
+        </div>
+
+        <p className="text-xs text-text-secondary mb-1.5">Hoặc chạm từng mức (kg)</p>
+        <div className="flex flex-wrap gap-1.5 mb-3">
+          {Array.from(new Set([...COMMON_DUMBBELL_WEIGHTS, ...dumbbellWeights])).sort((a, b) => a - b).map((w) => {
+            const on = dumbbellWeights.includes(w);
+            return (
+              <button key={w} type="button" aria-pressed={on}
+                onClick={() => setDumbbellWeights((cur) => toggleDumbbellWeight(cur, w))}
+                className={`px-2.5 py-1 rounded-full border text-xs font-semibold transition-colors ${on ? 'bg-primary text-white border-primary' : 'bg-card-2 border-border text-text-secondary hover:border-primary'}`}>
+                {w}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex gap-2 mb-3">
+          <input value={customWeightText} onChange={(e) => setCustomWeightText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleAddCustomWeights(); }}
+            placeholder="Mức khác, VD: 3.5, 9"
+            className="flex-1 min-w-0 bg-card-2 border border-border rounded-xl px-3 py-2.5 text-text-main text-sm focus:border-primary outline-none transition-colors" />
+          <button type="button" onClick={handleAddCustomWeights}
+            className="px-3 py-2.5 border border-primary text-primary text-sm font-bold rounded-xl flex-shrink-0">Thêm</button>
+          {dumbbellWeights.length > 0 && (
+            <button type="button" onClick={() => setDumbbellWeights([])}
+              className="px-3 py-2.5 border border-border text-text-secondary text-sm font-semibold rounded-xl flex-shrink-0">Xoá hết</button>
+          )}
+        </div>
+
+        <button onClick={handleSaveDumbbells} disabled={savingDumbbells}
+          className="w-full py-3 bg-primary text-white text-sm font-bold rounded-xl disabled:opacity-50">
+          {savingDumbbells ? 'Đang lưu...' : 'Lưu bộ tạ'}
+        </button>
       </div>
 
       <Link to="/programs"

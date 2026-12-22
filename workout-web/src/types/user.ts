@@ -50,10 +50,13 @@ export interface UserProfile {
   // progress card on BodyPage (lib/weightGoal.ts). Optional — most users
   // won't set one.
   goalWeightKg?: number;
-  // Telegram reminder fields (reminderEnabled, reminderMorning,
-  // reminderEvening, telegramChatId, lastReminderSent) were removed in
-  // v2.35.0 together with the GitHub Actions cron. Old profile docs may
-  // still carry them — they are simply ignored.
+  // Telegram reminder fields (reminderEnabled/reminderMorning/...) were
+  // removed in v2.35.0 together with the cron job; old docs may still carry
+  // them and they are simply ignored.
+  // Dumbbell weights (kg) the user owns at home — drives the weight chips
+  // on the logging screen + "next step up" hint (lib/dumbbellSet.ts).
+  // Optional: unset → generic default chips.
+  dumbbellWeights?: number[];
   // Favorite/pinned exercise preset ids (system or custom) — surfaced first
   // in the QuickAdd exercise picker + a dedicated "Yêu thích" tab. Optional
   // so existing users default to no favorites.
