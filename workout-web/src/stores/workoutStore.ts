@@ -37,6 +37,8 @@ interface WorkoutStore {
   updateExercise: (presetId: string, updates: Partial<ExerciseEntry>) => void;
   replaceExercise: (oldPresetId: string, entry: ExerciseEntry) => void;
   setDraftFromLog: (log: WorkoutLog) => void;
+  // Replaces the draft with a generated session ("Buổi tạ đơn gợi ý hôm nay").
+  setDraftFromExercises: (exercises: ExerciseEntry[]) => void;
   startEditLog: (log: WorkoutLog) => void;
   cancelEdit: () => void;
   setIntensity: (intensity: Intensity) => void;
@@ -152,6 +154,20 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
       // keep claiming this fresh one was "restored from last time".
       draftResumed: false,
     }),
+
+  setDraftFromExercises: (exercises) =>
+    set((s) => ({
+      draft: {
+        exercises: exercises.map((e) => ({ ...e })),
+        startedAt: new Date(),
+        intensity: s.draft.intensity || 'moderate',
+        notes: '',
+        location: '',
+      },
+      // A brand-new session — never let it overwrite a log being edited.
+      editingLogId: null,
+      draftResumed: false,
+    })),
 
   // Unlike setDraftFromLog (used for "repeat this workout" — a fresh session
   // starting now), this preserves the original date/time/notes/location so
