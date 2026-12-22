@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.36.0';
+export const APP_VERSION = '2.37.0';
 
 // Lich su phien ban chinh thuc (sau dot don nhanh 14/07/2026 — gop cac
 // nang cap tot nhat tu cac nhanh phien hang ngay vao mot ban duy nhat).
@@ -52,4 +52,5 @@ export const PHASE_HISTORY = [
   { version: '2.33.0', phase: 16, summary: 'Mở rộng kho câu quote động lực từ 210 lên 300 câu song ngữ Anh–Việt kèm tác giả; fix lặp quote Telegram — trước đây chọn bằng Math.random() thuần không có bộ nhớ nên có thể trùng câu giữa các lần gửi gần nhau, nay chọn quyết định theo ngày + loại tin nhắn (xoay hết 300 câu trước khi lặp lại, ~100 ngày ở nhịp gửi thực tế) và không lặp giữa tin sáng/tối cùng ngày' },
   { version: '2.35.0', phase: 18, summary: 'Hẹn giờ HIIT / Tabata / EMOM (kiểu Nike Training Club, Seconds): chọn mẫu hoặc tự chỉnh thời gian tập/nghỉ/số hiệp/chuẩn bị, màn hình đổi màu theo pha, bíp đếm ngược 3-2-1 + rung + giữ màn hình sáng, đồng hồ theo mốc thời gian nên không lệch khi điện thoại khoá/chạy nền; kết thúc bấm "Thêm vào buổi tập" để ghi bài mới "HIIT / Tabata" (chỉ tính thời gian tập, không tính nghỉ). Gỡ hẳn nhắc tập Telegram (cron GitHub Actions bị bóp lịch chỉ chạy 2–3 lần/ngày thay vì 30 phút/lần nên tin đến trễ/mất) — xoá workflow, script và mục cài đặt' },
   { version: '2.36.0', phase: 19, summary: 'Bộ tạ đơn tại nhà (kiểu Fitbod/JEFIT "thiết bị sẵn có"): khai báo các mức tạ đang có ở Cài đặt (4 bộ chọn nhanh: tạ cố định 2/4/6, 2→10, tạ điều chỉnh 20/24 kg, chạm từng mức hoặc nhập mức lẻ); màn hình Ghi buổi tập chỉ hiện chip kg đúng bộ tạ của bạn + nút "⬆ Lên X kg" lên mức kế tiếp có thật. Gỡ hẳn nhắc tập Telegram (workflow cron, scripts/, mục Cài đặt) — GitHub bóp lịch cron khiến tin trễ/mất, không sửa triệt để được' },
+  { version: '2.37.0', phase: 20, summary: 'Báo cáo tháng kiểu Hevy Monthly Report (Thống kê → 📅 Báo cáo tháng): số buổi/ngày tập/phút/kcal/hiệp/khối lượng tạ so với tháng trước (tháng đang diễn ra so cùng số ngày đã qua), lịch tập trong tháng, chuỗi dài nhất, tuần tốt nhất, thứ hay tập, top 5 bài, phân bổ nhóm cơ, kỷ lục mới trong tháng, chia sẻ dạng chữ; banner nhắc xem báo cáo tháng trước ở trang chủ 7 ngày đầu tháng. Gỡ hẳn nhắc tập Telegram (workflow cron + scripts/ + mục Cài đặt) theo yêu cầu bỏ notification' },
 ] as const;
