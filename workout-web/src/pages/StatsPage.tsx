@@ -17,6 +17,7 @@ import DailyExerciseChart from '../components/charts/DailyExerciseChart';
 import WeeklyVolumeChart from '../components/charts/WeeklyVolumeChart';
 import MuscleBalanceChart from '../components/charts/MuscleBalanceChart';
 import AchievementsCard from '../components/AchievementsCard';
+import { foldVi } from '../lib/search';
 
 type Period = 'week' | 'month' | 'quarter';
 
@@ -181,10 +182,7 @@ function getVolumeProgress(logs: WorkoutLog[]): VolumeEntry[] {
 // Diacritics-insensitive match for the location search box — mirrors the
 // normalize() helper in QuickAddPage.tsx used for its exercise-name search.
 function normalizeSearch(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
+  return foldVi(s);
 }
 
 function groupByWeek(logs: WorkoutLog[]): Array<{ label: string; logs: WorkoutLog[] }> {

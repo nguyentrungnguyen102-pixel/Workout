@@ -35,6 +35,7 @@ interface WorkoutStore {
   addExercise: (exercise: ExerciseEntry) => void;
   removeExercise: (presetId: string) => void;
   updateExercise: (presetId: string, updates: Partial<ExerciseEntry>) => void;
+  replaceExercise: (oldPresetId: string, entry: ExerciseEntry) => void;
   setDraftFromLog: (log: WorkoutLog) => void;
   startEditLog: (log: WorkoutLog) => void;
   cancelEdit: () => void;
@@ -121,6 +122,21 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
         ),
       },
     })),
+
+  // "Thay bài" (lib/exerciseSwap.ts): swaps one draft entry for another IN
+  // PLACE so the session order is kept. No-op when the old entry is gone or
+  // the new presetId is already elsewhere in the draft — presetId is the
+  // entry key everywhere (update/remove/React keys), so a duplicate would
+  // make two rows edit each other.
+  replaceExercise: (oldPresetId, entry) =>
+    set((s) => {
+      const idx = s.draft.exercises.findIndex((e) => e.presetId === oldPresetId);
+      if (idx === -1) return s;
+      if (entry.presetId !== oldPresetId && s.draft.exercises.some((e) => e.presetId === entry.presetId)) return s;
+      const exercises = s.draft.exercises.slice();
+      exercises[idx] = entry;
+      return { draft: { ...s.draft, exercises } };
+    }),
 
   setDraftFromLog: (log) =>
     set({
