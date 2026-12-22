@@ -110,11 +110,12 @@ function buildEntry(
   };
   if (preset.unit === 'reps') {
     entry.reps = fromHistory && last?.reps ? last.reps : preset.defaultValue;
-    if (fromHistory && last?.weight) entry.weight = last.weight;
   } else {
     const fallback = preset.unit === 'minutes' ? preset.defaultValue * 60 : preset.defaultValue;
     entry.durationSeconds = fromHistory && last?.durationSeconds ? last.durationSeconds : fallback;
   }
+  // Any unit: timed carries (farmer's / suitcase) are loaded too.
+  if (fromHistory && last?.weight) entry.weight = last.weight;
   return { entry, fromHistory };
 }
 

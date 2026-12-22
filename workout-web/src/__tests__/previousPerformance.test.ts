@@ -115,6 +115,12 @@ describe('RPE', () => {
     expect(rpeHint(undefined)).toBeNull();
   });
 
+  it('suggests the next weight the user owns, or more reps at the top of the set', () => {
+    expect(rpeHint(curl({ rpe: 7, weight: 6 }), [2, 4, 6, 10])).toMatch(/lên 10kg/);
+    expect(rpeHint(curl({ rpe: 7, weight: 10 }), [2, 4, 6, 10])).toMatch(/nặng nhất/);
+    expect(rpeHint(curl({ rpe: 7 }), [])).toMatch(/1–2kg/);
+  });
+
   it('is persisted by computeLogMetrics and dropped when cleared', () => {
     const m = computeLogMetrics([curl({ rpe: 9 }), plank({ rpe: undefined })], new Date(2026, 10, 10), undefined, 70);
     expect(m.exercises[0].rpe).toBe(9);

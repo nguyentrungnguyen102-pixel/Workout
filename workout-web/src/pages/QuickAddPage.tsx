@@ -390,12 +390,16 @@ function WorkoutSummaryModal({ onClose, uid, presets, recentLogs, favoriteIds }:
           onClick: () => updateExercise(ex.presetId, { weight: up }),
         });
       }
-      weightChips.push({
-        key: 'weight-settings',
-        label: hasOwnedSet ? '⚙️ Bộ tạ' : '⚙️ Khai báo bộ tạ',
-        active: false,
-        onClick: () => navigate('/settings'),
-      });
+      // Hidden while editing a saved log: edits aren't persisted, so leaving
+      // the page here would strand the user half-way through an edit.
+      if (!editingLogId) {
+        weightChips.push({
+          key: 'weight-settings',
+          label: hasOwnedSet ? '⚙️ Bộ tạ' : '⚙️ Khai báo bộ tạ',
+          active: false,
+          onClick: () => navigate('/settings'),
+        });
+      }
     }
 
     if (ex.unit === 'reps') {
@@ -472,7 +476,7 @@ function WorkoutSummaryModal({ onClose, uid, presets, recentLogs, favoriteIds }:
   const renderPreviousAndRpe = (ex: ExerciseEntry) => {
     const prev = findPreviousEntry(recentLogs, ex.presetId, editingLogId);
     const delta = prev ? compareWithPrevious(ex, prev.entry) : null;
-    const hint = prev ? rpeHint(prev.entry) : null;
+    const hint = prev ? rpeHint(prev.entry, ownedWeights) : null;
     const deltaClass = delta?.direction === 'up'
       ? 'text-success'
       : delta?.direction === 'down' ? 'text-danger' : 'text-text-muted';
@@ -1141,7 +1145,7 @@ function ProgramSuggestionCard({ templates }: ProgramSuggestionCardProps) {
 export default function QuickAddPage() {
   const navigate = useNavigate();
   const { profile, firebaseUser, updateProfile } = useUserStore();
-  const { draft, draftResumed, dismissDraftResumed, resetDraft, todayLog, yesterdayLog, recentLogs, addExercise, updateExercise, setDraftFromLog, setDraftFromExercises, loadRecentLogs, newPRs, clearNewPRs } = useWorkoutStore();
+  const { draft, draftResumed, dismissDraftResumed, resetDraft, todayLog, yesterdayLog, recentLogs, addExercise, updateExercise, setDraftFromLog, setDraftFromExercises, loadRecentLogs, newPRs, clearNewPRs, editingLogId, cancelEdit } = useWorkoutStore();
   const { activeState, loadActiveProgram, getTodayDay } = useProgramStore();
   const [activeCategory, setActiveCategory] = useState<Category>('all');
   const [q, setQ] = useState('');
@@ -1393,6 +1397,19 @@ export default function QuickAddPage() {
         </div>
       )}
 
+      {/* "Sửa" lands here so forgotten exercises can be added from the grid —
+          without this, nothing says the draft is an old session and new
+          exercises would silently end up in it. */}
+      {editingLogId && (
+        <div data-testid="editing-banner" className="mb-3 flex items-center justify-between gap-2 bg-primary-light text-primary text-xs font-bold px-3 py-2 rounded-xl">
+          <span>✏️ Đang sửa buổi tập{draft.startedAt ? ` ngày ${draft.startedAt.getDate()}/${draft.startedAt.getMonth() + 1}` : ''} ({draft.exercises.length} bài)</span>
+          <div className="flex items-center gap-3 shrink-0">
+            <button onClick={() => setShowModal(true)} className="underline">Mở</button>
+            <button onClick={cancelEdit} className="underline">Huỷ sửa</button>
+          </div>
+        </div>
+      )}
+
       {/* Compact header */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
@@ -1631,10 +1648,12 @@ export default function QuickAddPage() {
         <div className="fixed bottom-16 md:bottom-6 left-0 right-0 md:left-56 lg:left-60 max-w-md md:max-w-3xl lg:max-w-5xl mx-auto px-4 z-40">
           <button onClick={() => setShowModal(true)}
             className="w-full py-4 bg-primary text-white font-black text-base rounded-2xl shadow-lg shadow-primary/40 flex items-center justify-center gap-3">
-            <span className="font-mono text-sm font-bold bg-white/15 px-2.5 py-1 rounded-lg tabular-nums">
-              ⏱ {formatElapsedClock(elapsedSeconds)}
-            </span>
-            <span>Log workout ({draft.exercises.length} bài)</span>
+            {!editingLogId && (
+              <span className="font-mono text-sm font-bold bg-white/15 px-2.5 py-1 rounded-lg tabular-nums">
+                ⏱ {formatElapsedClock(elapsedSeconds)}
+              </span>
+            )}
+            <span>{editingLogId ? 'Xem & lưu thay đổi' : 'Log workout'} ({draft.exercises.length} bài)</span>
             <ChevronRight size={20} />
           </button>
         </div>

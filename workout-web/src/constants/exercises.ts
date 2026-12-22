@@ -97,6 +97,23 @@ export const SYSTEM_PRESETS: WorkoutPreset[] = [
   { id: 'db_woodchopper',       name: 'Dumbbell Woodchopper', nameVi: 'Chặt củi tạ (xoay core)', category: 'dumbbell', unit: 'reps', defaultValue: 12, defaultSets: 3, icon: '🪓', isCustom: false, usageCount: 0, muscleGroup: 'core' },
   { id: 'db_standing_twist',    name: 'Standing Dumbbell Twist', nameVi: 'Xoay hông cầm tạ (eo)', category: 'dumbbell', unit: 'reps', defaultValue: 20, defaultSets: 3, icon: '🌀', isCustom: false, usageCount: 0, muscleGroup: 'core' },
 
+  // Bài tạ đơn tại nhà bổ sung (v2.40.0) — hợp nhất, khử trùng lặp từ các
+  // nhánh song song #146/#147/#148/#150/#151.
+  { id: 'db_reverse_lunge',     name: 'Dumbbell Reverse Lunge', nameVi: 'Lunge lùi tạ (đùi mông, dễ giữ thăng bằng)', category: 'dumbbell', unit: 'reps', defaultValue: 10, defaultSets: 3, icon: '🔙', isCustom: false, usageCount: 0, muscleGroup: 'legs' },
+  { id: 'db_split_squat',       name: 'Dumbbell Split Squat', nameVi: 'Squat tách chân gác ghế (đùi/mông)', category: 'dumbbell', unit: 'reps', defaultValue: 10, defaultSets: 3, icon: '🪑', isCustom: false, usageCount: 0, muscleGroup: 'legs' },
+  { id: 'db_glute_bridge',      name: 'Dumbbell Glute Bridge', nameVi: 'Cầu mông có tạ nằm sàn (mông/sau đùi)', category: 'dumbbell', unit: 'reps', defaultValue: 15, defaultSets: 3, icon: '🌉', isCustom: false, usageCount: 0, muscleGroup: 'legs' },
+  { id: 'db_y_raise',           name: 'Prone Y Raise', nameVi: 'Nâng tạ chữ Y nằm sấp (vai sau/lưng trên)', category: 'dumbbell', unit: 'reps', defaultValue: 12, defaultSets: 3, icon: '🇾', isCustom: false, usageCount: 0, muscleGroup: 'shoulders' },
+  { id: 'db_plank_drag',        name: 'Plank Drag', nameVi: 'Plank kéo tạ (core chống xoay)', category: 'dumbbell', unit: 'reps', defaultValue: 10, defaultSets: 3, icon: '🧱', isCustom: false, usageCount: 0, muscleGroup: 'core' },
+  { id: 'db_swing',             name: 'Dumbbell Swing', nameVi: 'Vung tạ hai tay (mông/lưng dưới/toàn thân)', category: 'dumbbell', unit: 'reps', defaultValue: 15, defaultSets: 3, icon: '🔔', isCustom: false, usageCount: 0, muscleGroup: 'fullBody' },
+  { id: 'db_lateral_lunge',     name: 'Lateral Lunge',      nameVi: 'Lunge ngang cầm tạ (đùi trong/mông)', category: 'dumbbell', unit: 'reps', defaultValue: 10, defaultSets: 3, icon: '↔️', isCustom: false, usageCount: 0, muscleGroup: 'legs' },
+  { id: 'db_cross_body_curl',   name: 'Cross Body Hammer Curl', nameVi: 'Curl búa chéo người (bắp tay/cẳng tay)', category: 'dumbbell', unit: 'reps', defaultValue: 12, defaultSets: 3, icon: '💪', isCustom: false, usageCount: 0, muscleGroup: 'arms' },
+  { id: 'db_pushup_grip',       name: 'Dumbbell Push Up',   nameVi: 'Hít đất tay nắm tạ (ngực, biên độ sâu hơn)', category: 'dumbbell', unit: 'reps', defaultValue: 10, defaultSets: 3, icon: '🫸', isCustom: false, usageCount: 0, muscleGroup: 'chest' },
+  { id: 'db_bird_dog_row',      name: 'Bird Dog Row',       nameVi: 'Chó chim kéo tạ (lưng/core)', category: 'dumbbell', unit: 'reps', defaultValue: 8, defaultSets: 3, icon: '🐕', isCustom: false, usageCount: 0, muscleGroup: 'back' },
+  { id: 'db_curl_press',        name: 'Curl to Press',      nameVi: 'Curl rồi đẩy tạ qua đầu (tay/vai)', category: 'dumbbell', unit: 'reps', defaultValue: 10, defaultSets: 3, icon: '🔁', isCustom: false, usageCount: 0, muscleGroup: 'arms' },
+  { id: 'db_single_arm_press',  name: 'Single Arm Press',   nameVi: 'Đẩy tạ một tay (vai/core)', category: 'dumbbell', unit: 'reps', defaultValue: 10, defaultSets: 3, icon: '🙋', isCustom: false, usageCount: 0, muscleGroup: 'shoulders' },
+  { id: 'db_reverse_curl',      name: 'Reverse Curl',       nameVi: 'Curl ngược (cẳng tay/bắp tay)', category: 'dumbbell', unit: 'reps', defaultValue: 12, defaultSets: 3, icon: '🔄', isCustom: false, usageCount: 0, muscleGroup: 'arms' },
+  { id: 'db_overhead_press_seated', name: 'Seated Dumbbell Overhead Press', nameVi: 'Đẩy tạ ngồi (vai, dễ giữ thân)', category: 'dumbbell', unit: 'reps', defaultValue: 10, defaultSets: 3, icon: '🪑', isCustom: false, usageCount: 0, muscleGroup: 'shoulders' },
+
   // Sport (outdoor/team sports) — tracked separately from indoor cardio so
   // "sport frequency" stats/PRs/charts don't blend with treadmill running,
   // jump rope etc. Existing running/cycling stay in cardio (unchanged) —

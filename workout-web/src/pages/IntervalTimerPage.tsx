@@ -63,7 +63,7 @@ function Stepper({ label, value, unit, step, min, max, onChange }: StepperProps)
 
 export default function IntervalTimerPage() {
   const navigate = useNavigate();
-  const { draft, addExercise, updateExercise, setNotes, startDraft } = useWorkoutStore();
+  const { addExercise, updateExercise, setNotes, startDraft } = useWorkoutStore();
 
   const [presetId, setPresetId] = useState('tabata');
   const [config, setConfig] = useState<IntervalConfig>(INTERVAL_PRESETS[0].config);
@@ -250,6 +250,9 @@ export default function IntervalTimerPage() {
 
   const addToWorkout = () => {
     if (!canLog) return;
+    // An abandoned "Sửa buổi tập" must not swallow today's HIIT session.
+    if (useWorkoutStore.getState().editingLogId) useWorkoutStore.getState().cancelEdit();
+    const { draft } = useWorkoutStore.getState();
     const existing = draft.exercises.find((e) => e.presetId === HIIT_PRESET.id);
     if (existing) {
       updateExercise(HIIT_PRESET.id, { durationSeconds: (existing.durationSeconds || 0) + doneWorkSec });

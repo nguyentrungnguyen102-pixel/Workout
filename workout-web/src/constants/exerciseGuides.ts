@@ -636,6 +636,118 @@ export const EXERCISE_GUIDES: Record<string, ExerciseGuide> = {
     ],
     tips: ['Chú ý kỹ thuật thở đều để không bị hụt hơi giữa hồ', 'Khởi động vai kỹ tránh chấn thương vai khi bơi sải'],
   },
+  db_reverse_lunge: {
+    steps: [
+      'Đứng thẳng, hai tay cầm tạ buông dọc người, chân rộng bằng hông',
+      'Bước một chân ra sau, hạ thấp đến khi đùi trước song song sàn và gối sau gần chạm đất',
+      'Đẩy gót chân trước để đứng lên, đổi chân và lặp lại',
+    ],
+    tips: ['Thân trên thẳng, gối trước không đổ vào trong', 'Bước lùi dễ giữ thăng bằng và nhẹ khớp gối hơn lunge bước tới'],
+  },
+  db_split_squat: {
+    steps: [
+      'Đứng quay lưng về ghế/sofa, đặt mu bàn chân sau lên mặt ghế, hai tay cầm tạ buông dọc người',
+      'Bước chân trước ra xa vừa đủ, hạ người thẳng xuống đến khi đùi trước gần song song sàn',
+      'Đẩy gót chân trước đứng lên; xong số rep thì đổi chân',
+    ],
+    tips: ['Phần lớn trọng lượng dồn lên chân trước', 'Chọn ghế vững, không trượt; nếu khó thì bỏ tạ tập tay không trước'],
+  },
+  db_glute_bridge: {
+    steps: [
+      'Nằm ngửa, gối co, bàn chân đặt sát mông, đặt 1 tạ ngang xương hông và giữ bằng hai tay',
+      'Siết mông, đẩy hông lên đến khi vai-hông-gối thành một đường thẳng',
+      'Giữ 1 giây trên đỉnh rồi hạ hông từ từ xuống',
+    ],
+    tips: ['Đẩy bằng gót chân, không ưỡn lưng quá mức', 'Không cần ghế — bài mông dễ nhất cho người mới'],
+  },
+  db_y_raise: {
+    steps: [
+      'Nằm sấp trên sàn (hoặc nằm sấp trên ghế dài), hai tay cầm tạ nhẹ duỗi về phía trước, thành hình chữ Y',
+      'Nâng hai tay lên khỏi sàn bằng cách siết bả vai, ngón cái hướng lên trần',
+      'Giữ 1 giây rồi hạ chậm',
+    ],
+    tips: ['Dùng tạ rất nhẹ (1-3kg)', 'Nhìn xuống sàn, cổ giữ trung tính; không nhún vai lên tai'],
+  },
+  db_plank_drag: {
+    steps: [
+      'Vào tư thế plank tay thẳng, chân rộng hơn vai, đặt 1 tạ ngoài tầm tay bên trái',
+      'Dùng tay phải kéo tạ ngang qua người sang bên phải, hông giữ im không xoay',
+      'Đổi tay, kéo tạ về lại; mỗi lần kéo là 1 rep',
+    ],
+    tips: ['Chân rộng hơn giúp giữ thăng bằng', 'Nếu hông lắc nhiều: hạ gối xuống sàn hoặc dùng tạ nhẹ hơn'],
+  },
+  db_swing: {
+    steps: [
+      'Đứng chân rộng hơn vai, hai tay cầm 1 đầu tạ, gập hông ra sau (như deadlift) cho tạ đưa qua giữa hai chân',
+      'Bung hông mạnh về trước để tạ vung lên ngang ngực — lực đến từ hông, không phải từ tay',
+      'Để tạ rơi tự nhiên, gập hông ra sau đón và lặp lại liên tục',
+    ],
+    tips: ['Lưng thẳng, không cong; siết mông trên đỉnh', 'Bắt đầu với tạ nhẹ để làm quen nhịp vung'],
+  },
+  db_lateral_lunge: {
+    steps: [
+      'Đứng thẳng, cầm một tạ trước ngực bằng hai tay',
+      'Bước rộng sang một bên, đẩy hông ra sau và gập gối chân bước, chân còn lại thẳng',
+      'Đạp chân bước để về giữa, rồi đổi bên',
+    ],
+    tips: ['Hai bàn chân luôn hướng thẳng về trước', 'Gót chân bước không được nhấc khỏi sàn'],
+  },
+  db_cross_body_curl: {
+    steps: [
+      'Đứng thẳng, tay cầm tạ xuôi hai bên, lòng bàn tay hướng vào đùi',
+      'Cuộn tạ chéo qua ngực về phía vai đối diện, giữ cổ tay thẳng',
+      'Hạ xuống từ từ và đổi tay',
+    ],
+    tips: ['Khuỷu tay giữ sát thân', 'Không nghiêng người để lấy đà'],
+  },
+  db_pushup_grip: {
+    steps: [
+      'Vào tư thế hít đất, hai tay nắm hai tạ đặt song song trên sàn (tạ hình lục giác/bản dẹt để không lăn)',
+      'Hạ ngực xuống thấp giữa hai tạ, thân người thẳng từ đầu đến gót',
+      'Đẩy tay lên về vị trí ban đầu',
+    ],
+    tips: ['Cổ tay giữ thẳng, không gập', 'Chỉ dùng tạ không lăn — tạ tròn dễ trượt gây ngã'],
+  },
+  db_bird_dog_row: {
+    steps: [
+      'Quỳ bốn chân, tay chống một tạ đặt trên sàn, tay kia cầm một tạ nhẹ',
+      'Kéo tạ lên sát hông, đồng thời duỗi thẳng chân đối diện ra sau',
+      'Hạ tạ và thu chân về, làm hết một bên rồi đổi bên',
+    ],
+    tips: ['Giữ lưng phẳng, hông không xoay', 'Siết bụng để giữ thăng bằng'],
+  },
+  db_curl_press: {
+    steps: [
+      'Đứng thẳng, hai tay cầm tạ xuôi hai bên',
+      'Cuộn tạ lên vai như curl, rồi đẩy thẳng tạ qua đầu',
+      'Hạ tạ về vai rồi xuống hông theo đường cũ',
+    ],
+    tips: ['Siết bụng, không ưỡn lưng khi đẩy tạ qua đầu', 'Chọn tạ nhẹ hơn khi chỉ curl'],
+  },
+  db_single_arm_press: {
+    steps: [
+      'Đứng thẳng, một tay cầm tạ ở ngang vai, tay kia thả lỏng',
+      'Siết bụng, đẩy tạ thẳng lên trên đầu đến khi duỗi hết tay',
+      'Hạ tạ về vai có kiểm soát — hết hiệp thì đổi tay',
+    ],
+    tips: ['Không nghiêng người sang bên — dùng core giữ thân thẳng', 'Siết mông để không võng lưng'],
+  },
+  db_reverse_curl: {
+    steps: [
+      'Đứng thẳng, hai tay cầm tạ úp lòng bàn tay xuống, để trước đùi',
+      'Giữ khuỷu sát thân, cuộn tạ lên ngang vai',
+      'Hạ tạ xuống chậm về vị trí ban đầu',
+    ],
+    tips: ['Dùng tạ nhẹ hơn curl thường — cẳng tay yếu hơn bắp tay', 'Giữ cổ tay thẳng, không gập'],
+  },
+  db_overhead_press_seated: {
+    steps: [
+      'Ngồi thẳng trên ghế có tựa lưng, hai tay cầm tạ ngang vai, lòng bàn tay hướng ra trước',
+      'Đẩy tạ thẳng lên trên đầu cho đến khi tay gần duỗi hết',
+      'Hạ tạ chậm về ngang vai',
+    ],
+    tips: ['Ngồi tựa lưng giúp tránh ưỡn lưng khi đẩy', 'Không khoá cứng khuỷu ở điểm cao nhất'],
+  },
   sport_golf: {
     steps: [
       'Khởi động vai, lưng, hông trước khi đánh bóng',

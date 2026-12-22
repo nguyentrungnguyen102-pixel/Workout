@@ -27,6 +27,13 @@ npm run dev
 
 Firebase config có sẵn fallback trong `src/services/firebase.ts` (API key web của Firebase là public theo thiết kế; phân quyền thật nằm ở Firestore Rules).
 
+## Kiểm thử
+
+```bash
+npm test            # unit test (vitest)
+npm run test:e2e    # full luồng trên Chromium, Firebase giả lập (workout-web/e2e), không đụng dữ liệu thật
+```
+
 ## Phiên bản
 
 Xem `workout-web/src/constants/version.ts` (hiển thị trong app tại Cài đặt → Phiên bản). Mỗi đợt nâng cấp bump version + thêm dòng `PHASE_HISTORY`.

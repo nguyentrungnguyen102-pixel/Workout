@@ -154,6 +154,10 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
       // draft the resumed-session banner was describing, so it must not
       // keep claiming this fresh one was "restored from last time".
       draftResumed: false,
+      // Must also leave edit mode: if the user walked away from "Sửa" and
+      // then hit "Tập lại", a stale id would make the save overwrite the
+      // old log instead of creating a new one.
+      editingLogId: null,
     }),
 
   setDraftFromExercises: (exercises) =>
@@ -183,6 +187,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
         notes: log.notes || '',
         location: log.location || '',
       },
+      draftResumed: false,
     }),
 
   cancelEdit: () => set({ editingLogId: null, draft: emptyDraft(), draftResumed: false }),
@@ -199,7 +204,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
   setStartedAt: (date) =>
     set((s) => ({ draft: { ...s.draft, startedAt: date } })),
 
-  resetDraft: () => set({ draft: emptyDraft(), draftResumed: false }),
+  resetDraft: () => set({ draft: emptyDraft(), draftResumed: false, editingLogId: null }),
 
   dismissDraftResumed: () => set({ draftResumed: false }),
 
@@ -255,6 +260,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
         location: '',
       },
       draftResumed: false,
+      editingLogId: null,
     });
   },
 
@@ -297,6 +303,11 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
 // middleware, this is the entire persistence path. Runs off a plain
 // subscribe rather than folding into every setter above so no individual
 // action can forget to persist.
+//
+// Edits of an already-saved log are NOT mirrored: only the draft is persisted
+// (not editingLogId), so a reload mid-edit would bring the old session back as
+// a brand-new unsaved one, and saving it would duplicate the workout.
 useWorkoutStore.subscribe((state, prevState) => {
+  if (state.editingLogId) return;
   if (state.draft !== prevState.draft) savePersistedDraft(state.draft);
 });

@@ -1,5 +1,6 @@
 import { ExerciseEntry, WorkoutLog } from '../types/workout';
 import { formatAmount } from './format';
+import { nextHeavierWeight, normalizeDumbbellWeights } from './dumbbellSet';
 
 // "Lần trước" (Previous) column, the way Strong/Hevy show it next to every
 // exercise while logging: what you did the last time you trained this
@@ -137,11 +138,19 @@ export function isValidRpe(v: unknown): v is RpeValue {
 
 // Next-session nudge based on how hard the previous session of this
 // exercise felt. Only for exercises where adding load/reps makes sense.
-export function rpeHint(previous: ExerciseEntry | undefined): string | null {
+// `ownedWeights` (Cài đặt → Bộ tạ) turns the generic "+1–2kg" into the next
+// weight the user can actually pick up — or into more reps at the top of the set.
+export function rpeHint(previous: ExerciseEntry | undefined, ownedWeights?: readonly number[]): string | null {
   if (!previous || !isValidRpe(previous.rpe)) return null;
   const rpe = previous.rpe;
   const isDumbbell = previous.category === 'dumbbell' && (previous.weight ?? 0) > 0;
   if (rpe <= 7) {
+    if (isDumbbell && normalizeDumbbellWeights(ownedWeights).length > 0) {
+      const up = nextHeavierWeight(ownedWeights, previous.weight ?? 0);
+      return up !== null
+        ? `Lần trước còn dư sức — thử lên ${up}kg hoặc thêm 2 cái.`
+        : 'Lần trước còn dư sức, đã ở mức tạ nặng nhất bạn có — thử thêm 2–3 cái.';
+    }
     if (isDumbbell) return 'Lần trước còn dư sức — thử tăng tạ 1–2kg hoặc thêm 2 cái.';
     if (previous.unit === 'reps') return 'Lần trước còn dư sức — thử thêm 2–3 cái.';
     if (previous.unit === 'seconds') return 'Lần trước còn dư sức — thử giữ thêm 10 giây.';
