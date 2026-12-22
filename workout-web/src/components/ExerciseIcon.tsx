@@ -425,6 +425,7 @@ const PRESET_ICON: Record<string, JSX.Element> = {
   cycling: gCycling,
   jumping_jacks: gJumpingJacks,
   jump_rope: gJumpRope,
+  hiit_interval: gBurpee,
 
   // Mobility
   yoga: gYoga,
@@ -471,6 +472,20 @@ const PRESET_ICON: Record<string, JSX.Element> = {
   db_side_bend: gTwist,
   db_curtsy_lunge: gLunge,
   db_single_leg_deadlift: gDbHinge,
+  db_reverse_lunge: gLunge,
+  db_split_squat: gLunge,
+  db_lateral_lunge: gLunge,
+  db_glute_bridge: gDbHinge,
+  db_swing: gDbHinge,
+  db_y_raise: gDbLateral,
+  db_plank_drag: gDbRow,
+  db_bird_dog_row: gDbRow,
+  db_cross_body_curl: gDbCurl,
+  db_reverse_curl: gDbCurl,
+  db_pushup_grip: gDbChestPress,
+  db_curl_press: gDbOverheadPress,
+  db_single_arm_press: gDbOverheadPress,
+  db_overhead_press_seated: gDbOverheadPress,
 
   // Sport (outdoor/team sports)
   sport_football: gFootball,

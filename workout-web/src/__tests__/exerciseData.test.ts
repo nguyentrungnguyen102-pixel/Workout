@@ -83,3 +83,23 @@ describe('PROGRAM_TEMPLATES data completeness', () => {
     expect(missing).toEqual([]);
   });
 });
+
+// v2.40.0 — consolidated home-dumbbell additions.
+describe('home dumbbell programs', () => {
+  it('have as many days as they advertise, unique ids and preset-matching units', () => {
+    const programs = PROGRAM_TEMPLATES.filter((p) => p.id.startsWith('dumbbell_'));
+    expect(programs).toHaveLength(10);
+    expect(new Set(PROGRAM_TEMPLATES.map((p) => p.id)).size).toBe(PROGRAM_TEMPLATES.length);
+    for (const p of programs) {
+      expect(p.days, p.id).toHaveLength(p.daysPerWeek);
+      for (const e of p.days.flatMap((d) => d.exercises)) {
+        expect(SYSTEM_PRESETS.find((x) => x.id === e.presetId)?.unit, `${p.id}/${e.presetId}`).toBe(e.unit);
+      }
+    }
+  });
+
+  it('dumbbell exercise names are unique', () => {
+    const names = SYSTEM_PRESETS.filter((p) => p.category === 'dumbbell').map((p) => p.nameVi);
+    expect(new Set(names).size).toBe(names.length);
+  });
+});

@@ -13,6 +13,7 @@ import { todayString, yesterdayString } from '../lib/date';
 import { aggregateExercises } from '../lib/dayTimeline';
 import { exerciseMinutes } from '../lib/energy';
 import { loadPersistedDraft, savePersistedDraft } from '../lib/draftPersistence';
+import { copyEntryForRepeat } from '../lib/previousPerformance';
 
 interface WorkoutStore {
   draft: DraftWorkout;
@@ -35,7 +36,10 @@ interface WorkoutStore {
   addExercise: (exercise: ExerciseEntry) => void;
   removeExercise: (presetId: string) => void;
   updateExercise: (presetId: string, updates: Partial<ExerciseEntry>) => void;
+  replaceExercise: (oldPresetId: string, entry: ExerciseEntry) => void;
   setDraftFromLog: (log: WorkoutLog) => void;
+  // Replaces the draft with a generated session ("Buổi tạ đơn gợi ý hôm nay").
+  setDraftFromExercises: (exercises: ExerciseEntry[]) => void;
   startEditLog: (log: WorkoutLog) => void;
   cancelEdit: () => void;
   setIntensity: (intensity: Intensity) => void;
@@ -122,10 +126,25 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
       },
     })),
 
+  // "Thay bài" (lib/exerciseSwap.ts): swaps one draft entry for another IN
+  // PLACE so the session order is kept. No-op when the old entry is gone or
+  // the new presetId is already elsewhere in the draft — presetId is the
+  // entry key everywhere (update/remove/React keys), so a duplicate would
+  // make two rows edit each other.
+  replaceExercise: (oldPresetId, entry) =>
+    set((s) => {
+      const idx = s.draft.exercises.findIndex((e) => e.presetId === oldPresetId);
+      if (idx === -1) return s;
+      if (entry.presetId !== oldPresetId && s.draft.exercises.some((e) => e.presetId === entry.presetId)) return s;
+      const exercises = s.draft.exercises.slice();
+      exercises[idx] = entry;
+      return { draft: { ...s.draft, exercises } };
+    }),
+
   setDraftFromLog: (log) =>
     set({
       draft: {
-        exercises: log.exercises.map((e) => ({ ...e })),
+        exercises: log.exercises.map(copyEntryForRepeat),
         startedAt: new Date(),
         intensity: log.intensity,
         notes: '',
@@ -135,7 +154,25 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
       // draft the resumed-session banner was describing, so it must not
       // keep claiming this fresh one was "restored from last time".
       draftResumed: false,
+      // Must also leave edit mode: if the user walked away from "Sửa" and
+      // then hit "Tập lại", a stale id would make the save overwrite the
+      // old log instead of creating a new one.
+      editingLogId: null,
     }),
+
+  setDraftFromExercises: (exercises) =>
+    set((s) => ({
+      draft: {
+        exercises: exercises.map((e) => ({ ...e })),
+        startedAt: new Date(),
+        intensity: s.draft.intensity || 'moderate',
+        notes: '',
+        location: '',
+      },
+      // A brand-new session — never let it overwrite a log being edited.
+      editingLogId: null,
+      draftResumed: false,
+    })),
 
   // Unlike setDraftFromLog (used for "repeat this workout" — a fresh session
   // starting now), this preserves the original date/time/notes/location so
@@ -150,6 +187,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
         notes: log.notes || '',
         location: log.location || '',
       },
+      draftResumed: false,
     }),
 
   cancelEdit: () => set({ editingLogId: null, draft: emptyDraft(), draftResumed: false }),
@@ -166,7 +204,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
   setStartedAt: (date) =>
     set((s) => ({ draft: { ...s.draft, startedAt: date } })),
 
-  resetDraft: () => set({ draft: emptyDraft(), draftResumed: false }),
+  resetDraft: () => set({ draft: emptyDraft(), draftResumed: false, editingLogId: null }),
 
   dismissDraftResumed: () => set({ draftResumed: false }),
 
@@ -215,13 +253,14 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     if (!yesterdayLog) return;
     set({
       draft: {
-        exercises: yesterdayLog.exercises.map((e) => ({ ...e })),
+        exercises: yesterdayLog.exercises.map(copyEntryForRepeat),
         startedAt: new Date(),
         intensity: yesterdayLog.intensity,
         notes: '',
         location: '',
       },
       draftResumed: false,
+      editingLogId: null,
     });
   },
 
@@ -264,6 +303,11 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
 // middleware, this is the entire persistence path. Runs off a plain
 // subscribe rather than folding into every setter above so no individual
 // action can forget to persist.
+//
+// Edits of an already-saved log are NOT mirrored: only the draft is persisted
+// (not editingLogId), so a reload mid-edit would bring the old session back as
+// a brand-new unsaved one, and saving it would duplicate the workout.
 useWorkoutStore.subscribe((state, prevState) => {
+  if (state.editingLogId) return;
   if (state.draft !== prevState.draft) savePersistedDraft(state.draft);
 });
