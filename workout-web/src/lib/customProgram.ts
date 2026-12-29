@@ -35,6 +35,7 @@ export function createEmptyCustomProgram(): WorkoutProgram {
     estimatedMinutes: 30,
     days: [],
     isCustom: true,
+    minutesInSeconds: true,
     createdAt: new Date().toISOString(),
   };
 }
@@ -50,6 +51,23 @@ export function createEmptyCustomDay(order: number): ProgramDay {
   };
 }
 
+// Upgrades a program saved by the old builder, which wrote the minutes typed by
+// the user straight into durationSeconds. Every read goes through
+// findProgramById(), and the builder saves the upgraded copy back.
+export function normalizeCustomProgram(program: WorkoutProgram): WorkoutProgram {
+  if (program.minutesInSeconds) return program;
+  return {
+    ...program,
+    minutesInSeconds: true,
+    days: program.days.map((day) => ({
+      ...day,
+      exercises: day.exercises.map((ex) =>
+        ex.unit === 'minutes' && ex.durationSeconds ? { ...ex, durationSeconds: ex.durationSeconds * 60 } : ex
+      ),
+    })),
+  };
+}
+
 // Merge-lookup across the fixed templates + a user's own customPrograms —
 // used by programStore and the detail/builder pages so neither list needs
 // to be searched twice by callers.
@@ -59,7 +77,10 @@ export function findProgramById(
   customPrograms: WorkoutProgram[]
 ): WorkoutProgram | null {
   if (!id) return null;
-  return templates.find((p) => p.id === id) ?? customPrograms.find((p) => p.id === id) ?? null;
+  const template = templates.find((p) => p.id === id);
+  if (template) return template;
+  const custom = customPrograms.find((p) => p.id === id);
+  return custom ? normalizeCustomProgram(custom) : null;
 }
 
 export function upsertCustomProgram(programs: WorkoutProgram[], program: WorkoutProgram): WorkoutProgram[] {

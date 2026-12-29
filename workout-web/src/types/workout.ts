@@ -39,6 +39,9 @@ export interface ExerciseEntry {
   durationSeconds?: number;
   weight?: number;
   distance?: number;
+  // Perceived exertion 6–10 (see lib/previousPerformance.ts RPE_VALUES).
+  // Optional — absent on every log saved before v2.34.0.
+  rpe?: number;
 }
 
 export interface WorkoutLog {
@@ -70,4 +73,7 @@ export interface DraftWorkout {
   intensity: Intensity;
   notes: string;
   location: string;
+  // Finished sets per presetId in the guided session (lib/guidedSession.ts).
+  // Draft-only: never written to a saved log.
+  doneSets?: Record<string, number>;
 }

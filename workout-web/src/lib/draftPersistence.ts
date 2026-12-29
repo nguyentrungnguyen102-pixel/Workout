@@ -33,6 +33,12 @@ function isValidExerciseEntry(value: unknown): value is ExerciseEntry {
   return typeof e.presetId === 'string' && typeof e.name === 'string' && typeof e.sets === 'number';
 }
 
+function parseDoneSets(value: unknown): Record<string, number> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const entries = Object.entries(value).filter(([, n]) => Number.isInteger(n) && (n as number) > 0);
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
 export function serializeDraft(draft: DraftWorkout): string {
   return JSON.stringify(draft);
 }
@@ -59,7 +65,9 @@ export function parseDraft(raw: string, now: Date = new Date()): DraftWorkout | 
     startedAt = parsedDate;
   }
 
+  const doneSets = parseDoneSets(p.doneSets);
   return {
+    ...(doneSets ? { doneSets } : {}),
     exercises: p.exercises,
     startedAt,
     intensity: isValidIntensity(p.intensity) ? p.intensity : 'moderate',

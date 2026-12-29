@@ -15,6 +15,7 @@ import {
 } from '../lib/customProgram';
 import { ProgramDay, ProgramDifficulty, ProgramExercise, WorkoutProgram } from '../types/program';
 import { WorkoutPreset } from '../types/workout';
+import { matchesSearch } from '../lib/search';
 
 const EMOJI_OPTIONS = ['🏋️', '💪', '🔥', '⚡', '🧘', '🦵', '🏃', '🔰', '🤸', '🎯'];
 const DIFFICULTIES: ProgramDifficulty[] = ['beginner', 'intermediate', 'advanced'];
@@ -28,6 +29,7 @@ function presetToExercise(preset: WorkoutPreset): ProgramExercise {
     unit,
   };
   if (unit === 'reps') base.reps = preset.defaultValue || 12;
+  else if (unit === 'minutes') base.durationSeconds = (preset.defaultValue || 10) * 60;
   else base.durationSeconds = preset.defaultValue || 30;
   return base;
 }
@@ -71,10 +73,7 @@ export default function ProgramBuilderPage() {
   );
 
   const filteredPresets = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = q
-      ? allPresets.filter((p) => p.nameVi.toLowerCase().includes(q) || p.name.toLowerCase().includes(q))
-      : allPresets;
+    const list = allPresets.filter((p) => matchesSearch(search, p.nameVi, p.name));
     return list.slice(0, 30);
   }, [allPresets, search]);
 
@@ -251,8 +250,8 @@ export default function ProgramBuilderPage() {
                       onChange={(e) => updateExercise(day.id, exIdx, { reps: Math.max(1, Number(e.target.value) || 1) })}
                       className="w-14 bg-card-2 border border-border rounded-lg px-1.5 py-1 text-xs text-center" />
                   ) : (
-                    <input type="number" min={1} value={ex.durationSeconds ?? ''}
-                      onChange={(e) => updateExercise(day.id, exIdx, { durationSeconds: Math.max(1, Number(e.target.value) || 1) })}
+                    <input type="number" min={1} value={ex.durationSeconds ? (ex.unit === 'minutes' ? Math.round(ex.durationSeconds / 60) : ex.durationSeconds) : ''}
+                      onChange={(e) => updateExercise(day.id, exIdx, { durationSeconds: Math.max(1, Number(e.target.value) || 1) * (ex.unit === 'minutes' ? 60 : 1) })}
                       className="w-14 bg-card-2 border border-border rounded-lg px-1.5 py-1 text-xs text-center" />
                   )}
                   <span className="text-xs text-text-secondary w-8">{ex.unit === 'reps' ? 'reps' : ex.unit === 'minutes' ? 'phút' : 'giây'}</span>

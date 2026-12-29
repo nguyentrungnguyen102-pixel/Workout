@@ -26,8 +26,10 @@ export interface MuscleRecoveryRow {
 // window covering at least that is equivalent; a group with no entry at
 // all in the window reports 'no_data' (never means "definitely never
 // trained", just "not recently enough to matter here").
-export function buildMuscleRecovery(logs: WorkoutLog[]): MuscleRecoveryRow[] {
-  const today = todayString();
+// todayStr is optional (defaults to the real local date) so pure callers
+// like lib/dailyWorkout.ts and tests can pin "today".
+export function buildMuscleRecovery(logs: WorkoutLog[], todayStr?: string): MuscleRecoveryRow[] {
+  const today = todayStr ?? todayString();
   const lastDateByGroup = new Map<string, string>();
   for (const log of logs) {
     if (!log.date) continue;

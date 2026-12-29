@@ -34,6 +34,10 @@ export interface WorkoutProgram {
   // Lets pages show Edit/Delete only where they're valid.
   isCustom?: boolean;
   createdAt?: string;
+  // Custom programs saved before v2.41.0 stored "30 phút" as
+  // durationSeconds: 30. Set once durations are real seconds; see
+  // normalizeCustomProgram() in lib/customProgram.ts.
+  minutesInSeconds?: boolean;
 }
 
 export interface ActiveProgramState {

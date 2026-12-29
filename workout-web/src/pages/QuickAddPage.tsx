@@ -1,7 +1,8 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { X, ChevronRight, Flame, Target, ChevronDown, ChevronUp, Plus, Trash2, Search, Info, Star } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { X, ChevronRight, Flame, Target, ChevronDown, ChevronUp, Plus, Trash2, Search, Info, Star, ArrowLeftRight, Play, Minus } from 'lucide-react';
 import { useUserStore } from '../stores/userStore';
+import { nextHeavierWeight, normalizeDumbbellWeights, weightChipsFor } from '../lib/dumbbellSet';
 import { useWorkoutStore } from '../stores/workoutStore';
 import { useProgramStore } from '../stores/programStore';
 import { SYSTEM_PRESETS, CATEGORY_LABELS } from '../constants/exercises';
@@ -19,41 +20,31 @@ import { toggleFavorite, sortWithFavoritesFirst } from '../lib/favorites';
 import { sumThisWeek } from '../lib/dayTimeline';
 import { todayString } from '../lib/date';
 import { buildRecoveryInsight } from '../lib/recovery';
+import { recapPromptYm, ymLabel } from '../lib/monthlyReport';
+import {
+  findPreviousEntry, formatEntryShort, formatShortDate as formatPrevDate, compareWithPrevious,
+  RPE_VALUES, RPE_LABELS, rpeHint,
+} from '../lib/previousPerformance';
+import { isContinuous, programDayToEntries, sessionProgress, targetSets } from '../lib/guidedSession';
+import { useElapsedSeconds } from '../hooks/useElapsedSeconds';
 import WeeklyPlanCard from '../components/WeeklyPlanCard';
 import QuoteBanner from '../components/QuoteBanner';
 import ExerciseIcon from '../components/ExerciseIcon';
 import MuscleRecoveryCard from '../components/MuscleRecoveryCard';
+import SwapExerciseSheet from '../components/SwapExerciseSheet';
+import { buildSwappedEntry } from '../lib/exerciseSwap';
+import { foldVi } from '../lib/search';
+import DailyWorkoutCard from '../components/DailyWorkoutCard';
 
 // Strips Vietnamese diacritics for accent-insensitive search matching
 // (e.g. "gap bung" should still find "Gập bụng").
 function normalize(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
+  return foldVi(s);
 }
 
 function toLocalInput(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-// Live "0:12:34" workout clock (Strong/Hevy-style) while a session is being
-// built — ticks every second from draft.startedAt, resets to 0 once the
-// draft is cleared (active=false) so it doesn't keep counting a stale time.
-function useElapsedSeconds(startedAt: Date | null, active: boolean): number {
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    if (!active || !startedAt) {
-      setElapsed(0);
-      return;
-    }
-    const tick = () => setElapsed(Math.round((Date.now() - startedAt.getTime()) / 1000));
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [active, startedAt]);
-  return elapsed;
 }
 
 type Category = 'all' | 'favorites' | 'strength' | 'core' | 'dumbbell' | 'cardio' | 'mobility' | 'recovery' | 'sport';
@@ -289,11 +280,21 @@ function ExerciseGuideModal({ preset, guide, onClose }: ExerciseGuideModalProps)
 interface WorkoutSummaryModalProps {
   onClose: () => void;
   uid: string;
+  // System + custom presets and recent history — used by "Thay bài" to rank
+  // same-muscle alternatives and pre-fill the swapped-in exercise.
+  presets: WorkoutPreset[];
+  recentLogs: WorkoutLog[];
+  favoriteIds?: string[];
 }
 
-function WorkoutSummaryModal({ onClose, uid }: WorkoutSummaryModalProps) {
+function WorkoutSummaryModal({ onClose, uid, presets, recentLogs, favoriteIds }: WorkoutSummaryModalProps) {
   const navigate = useNavigate();
-  const { draft, removeExercise, updateExercise, setNotes, setLocation, setStartedAt, logWorkout, isLogging, editingLogId, cancelEdit } = useWorkoutStore();
+  const { draft, removeExercise, updateExercise, replaceExercise, setNotes, setLocation, setStartedAt, logWorkout, isLogging, editingLogId, cancelEdit } = useWorkoutStore();
+  const ownedWeights = useUserStore((st) => st.profile?.dumbbellWeights);
+  const hasOwnedSet = normalizeDumbbellWeights(ownedWeights).length > 0;
+  const [swapPresetId, setSwapPresetId] = useState<string | null>(null);
+  const swapEntry = swapPresetId ? draft.exercises.find((e) => e.presetId === swapPresetId) ?? null : null;
+  const draftPresetIds = useMemo(() => draft.exercises.map((e) => e.presetId), [draft.exercises]);
   const [toast, setToast] = useState('');
   // Ref (not state) holds the pending timer so a fast second toast can clear
   // the first toast's timeout before it fires and clears the newer message.
@@ -340,18 +341,49 @@ function WorkoutSummaryModal({ onClose, uid }: WorkoutSummaryModalProps) {
   // Chip bases are frozen per exercise at first render so tapping a chip
   // doesn't shift the whole row to recompute around the new value.
   const chipBaseRef = useRef<Map<string, number>>(new Map());
+
+  const handleSwapPick = (preset: WorkoutPreset) => {
+    if (!swapEntry) return;
+    const next = buildSwappedEntry(swapEntry, preset, findLastExerciseEntry(recentLogs, preset.id));
+    replaceExercise(swapEntry.presetId, next);
+    chipBaseRef.current.delete(swapEntry.presetId);
+    chipBaseRef.current.delete(preset.id);
+    setSwapPresetId(null);
+    showToast(`Đã thay bằng ${preset.nameVi} ⇄`);
+  };
   const renderQuickChips = (ex: ExerciseEntry) => {
     type Chip = { key: string; label: string; active: boolean; onClick: () => void };
     let chips: Chip[] = [];
     let weightChips: Chip[] = [];
 
     if (ex.category === 'dumbbell') {
-      weightChips = [2.5, 5, 7.5, 10, 12.5, 15].map((v) => ({
+      // Real weights from the user's home set (Settings → Bộ tạ đơn tại nhà);
+      // falls back to the generic row when no set is configured.
+      weightChips = weightChipsFor(ownedWeights, ex.weight).map((v) => ({
         key: `weight-${v}`,
         label: `${v}kg`,
         active: (ex.weight ?? 0) === v,
         onClick: () => updateExercise(ex.presetId, { weight: v }),
       }));
+      const up = ex.weight && ex.weight > 0 ? nextHeavierWeight(ownedWeights, ex.weight) : null;
+      if (up !== null) {
+        weightChips.push({
+          key: 'weight-up',
+          label: `⬆ Lên ${up}kg`,
+          active: false,
+          onClick: () => updateExercise(ex.presetId, { weight: up }),
+        });
+      }
+      // Hidden while editing a saved log: edits aren't persisted, so leaving
+      // the page here would strand the user half-way through an edit.
+      if (!editingLogId) {
+        weightChips.push({
+          key: 'weight-settings',
+          label: hasOwnedSet ? '⚙️ Bộ tạ' : '⚙️ Khai báo bộ tạ',
+          active: false,
+          onClick: () => navigate('/settings'),
+        });
+      }
     }
 
     if (ex.unit === 'reps') {
@@ -422,6 +454,61 @@ function WorkoutSummaryModal({ onClose, uid }: WorkoutSummaryModalProps) {
     );
   };
 
+  // "Lần trước" (Strong/Hevy "Previous" column) + RPE picker, per exercise.
+  // recentLogs covers the last 35 days (workoutStore.loadRecentLogs) — older
+  // history simply shows no "Lần trước" line, same as a never-done exercise.
+  const renderPreviousAndRpe = (ex: ExerciseEntry) => {
+    const prev = findPreviousEntry(recentLogs, ex.presetId, editingLogId);
+    const delta = prev ? compareWithPrevious(ex, prev.entry) : null;
+    const hint = prev ? rpeHint(prev.entry, ownedWeights) : null;
+    const deltaClass = delta?.direction === 'up'
+      ? 'text-success'
+      : delta?.direction === 'down' ? 'text-danger' : 'text-text-muted';
+    const deltaIcon = delta?.direction === 'up' ? '▲' : delta?.direction === 'down' ? '▼' : '=';
+    return (
+      <div className="mt-3 pt-3 border-t border-border space-y-2">
+        {prev ? (
+          <p className="text-xs text-text-secondary" data-testid="previous-line">
+            ⏮ Lần trước ({formatPrevDate(prev.date)}):{' '}
+            <span className="font-semibold text-text-main">{formatEntryShort(prev.entry)}</span>
+            {prev.entry.rpe ? <span className="text-text-muted"> · RPE {prev.entry.rpe}</span> : null}
+            {delta && (
+              <span className={`ml-1.5 font-semibold ${deltaClass}`}>{deltaIcon} {delta.label}</span>
+            )}
+          </p>
+        ) : (
+          <p className="text-xs text-text-muted" data-testid="previous-line">⏮ Lần đầu tập bài này (35 ngày gần đây)</p>
+        )}
+        {hint && <p className="text-[11px] text-primary">💡 {hint}</p>}
+        <div>
+          <p className="text-[11px] text-text-secondary mb-1">
+            Mức gắng sức (RPE){ex.rpe ? `: ${RPE_LABELS[ex.rpe as keyof typeof RPE_LABELS]?.long ?? ex.rpe}` : ' — tuỳ chọn'}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {RPE_VALUES.map((v) => {
+              const active = ex.rpe === v;
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={active}
+                  title={RPE_LABELS[v].long}
+                  onClick={() => updateExercise(ex.presetId, { rpe: active ? undefined : v })}
+                  className={`px-2 py-1 rounded-full border text-[11px] font-semibold transition-colors ${
+                    active
+                      ? 'bg-primary text-white border-primary'
+                      : 'bg-card-2 border-border text-text-secondary hover:border-primary hover:text-primary'
+                  }`}>
+                  {v} · {RPE_LABELS[v].short}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="fixed inset-0 z-[60] flex flex-col md:items-center md:justify-center md:bg-black/40 md:p-6">
       <div className="flex flex-col bg-background w-full h-full md:h-auto md:max-h-[88vh] md:max-w-lg md:rounded-3xl md:shadow-2xl md:overflow-hidden">
@@ -465,13 +552,34 @@ function WorkoutSummaryModal({ onClose, uid }: WorkoutSummaryModalProps) {
                       {CATEGORY_LABELS[ex.category] || ex.category}
                     </span>
                   </div>
-                  <button onClick={() => removeExercise(ex.presetId)}
-                    className="p-1.5 rounded-full hover:bg-danger-light text-text-secondary hover:text-danger transition-colors">
-                    <X size={16} />
-                  </button>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <button onClick={() => setSwapPresetId(ex.presetId)} aria-label={`Thay bài ${ex.name}`} title="Thay bài"
+                      className="p-1.5 rounded-full hover:bg-primary-light text-text-secondary hover:text-primary transition-colors">
+                      <ArrowLeftRight size={16} />
+                    </button>
+                    <button onClick={() => removeExercise(ex.presetId)} aria-label={`Xoá ${ex.name}`}
+                      className="p-1.5 rounded-full hover:bg-danger-light text-text-secondary hover:text-danger transition-colors">
+                      <X size={16} />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
+                  {!isContinuous(ex) && (
+                    <div className="flex items-center gap-1.5">
+                      <button type="button" aria-label={`Bớt hiệp ${ex.name}`} disabled={targetSets(ex) <= 1}
+                        onClick={() => updateExercise(ex.presetId, { sets: targetSets(ex) - 1 })}
+                        className="w-7 h-7 rounded-lg bg-card-2 border border-border flex items-center justify-center text-text-main disabled:opacity-40">
+                        <Minus size={12} />
+                      </button>
+                      <span className="text-sm font-bold text-text-main tabular-nums">{targetSets(ex)} hiệp</span>
+                      <button type="button" aria-label={`Thêm hiệp ${ex.name}`}
+                        onClick={() => updateExercise(ex.presetId, { sets: targetSets(ex) + 1 })}
+                        className="w-7 h-7 rounded-lg bg-card-2 border border-border flex items-center justify-center text-text-main">
+                        <Plus size={12} />
+                      </button>
+                    </div>
+                  )}
                   {ex.unit === 'reps' && (
                     <div className="flex items-center gap-2 flex-1">
                       <label className="text-xs text-text-secondary">Số lượng:</label>
@@ -555,6 +663,8 @@ function WorkoutSummaryModal({ onClose, uid }: WorkoutSummaryModalProps) {
 
                 {renderQuickChips(ex)}
 
+                {renderPreviousAndRpe(ex)}
+
               </div>
             );
           })
@@ -584,7 +694,25 @@ function WorkoutSummaryModal({ onClose, uid }: WorkoutSummaryModalProps) {
 
       </div>
 
+      {swapEntry && (
+        <SwapExerciseSheet
+          entry={swapEntry}
+          presets={presets}
+          excludeIds={draftPresetIds}
+          favoriteIds={favoriteIds}
+          recentLogs={recentLogs}
+          onPick={handleSwapPick}
+          onClose={() => setSwapPresetId(null)}
+        />
+      )}
+
       <div className="px-4 py-4 border-t border-border bg-card">
+        {!editingLogId && draft.exercises.length > 0 && !sessionProgress(draft.exercises, draft.doneSets).complete && (
+          <button onClick={() => navigate('/session')} data-testid="summary-guided-session"
+            className="w-full py-3 mb-2 border-2 border-primary text-primary font-black text-sm rounded-2xl flex items-center justify-center gap-2">
+            <Play size={16} /> Tập theo hướng dẫn từng hiệp
+          </button>
+        )}
         <button onClick={handleLog} disabled={isLogging || draft.exercises.length === 0}
           className="w-full py-4 bg-primary text-white font-black text-base rounded-2xl disabled:opacity-50 shadow-lg shadow-primary/30 transition-opacity">
           {isLogging
@@ -1022,11 +1150,13 @@ function ProgramSuggestionCard({ templates }: ProgramSuggestionCardProps) {
 export default function QuickAddPage() {
   const navigate = useNavigate();
   const { profile, firebaseUser, updateProfile } = useUserStore();
-  const { draft, draftResumed, dismissDraftResumed, resetDraft, todayLog, yesterdayLog, recentLogs, addExercise, updateExercise, setDraftFromLog, loadRecentLogs, newPRs, clearNewPRs } = useWorkoutStore();
+  const { draft, draftResumed, dismissDraftResumed, resetDraft, todayLog, yesterdayLog, recentLogs, addExercise, updateExercise, setDraftFromLog, setDraftFromExercises, loadRecentLogs, newPRs, clearNewPRs, editingLogId, cancelEdit } = useWorkoutStore();
   const { activeState, loadActiveProgram, getTodayDay } = useProgramStore();
   const [activeCategory, setActiveCategory] = useState<Category>('all');
   const [q, setQ] = useState('');
-  const [showModal, setShowModal] = useState(false);
+  const location = useLocation();
+  // Coming back from the guided session goes straight to review & save.
+  const [showModal, setShowModal] = useState(() => location.state?.openSummary === true && draft.exercises.length > 0);
   const [customPresets, setCustomPresets] = useState<WorkoutPreset[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [prToast, setPrToast] = useState('');
@@ -1064,6 +1194,11 @@ export default function QuickAddPage() {
     loadActiveProgram(uid);
     getCustomPresets(uid).then(setCustomPresets).catch(() => {});
   }, [uid]);
+
+  // One-shot: a reload must not reopen the summary.
+  useEffect(() => {
+    if (location.state?.openSummary) navigate('/', { replace: true, state: null });
+  }, [location.state, navigate]);
 
   const todayDay = getTodayDay(profile?.customPrograms);
   const firstName = profile?.displayName?.split(' ').pop() || 'bạn';
@@ -1222,6 +1357,7 @@ export default function QuickAddPage() {
   };
 
   const todayDateStr = todayString();
+  const recapYm = recapPromptYm(recentLogs, todayDateStr);
 
   return (
     <div className="px-4 md:px-8 pt-4 md:pt-6 pb-24">
@@ -1234,7 +1370,8 @@ export default function QuickAddPage() {
       )}
 
       {showModal && uid && (
-        <WorkoutSummaryModal onClose={() => setShowModal(false)} uid={uid} />
+        <WorkoutSummaryModal onClose={() => setShowModal(false)} uid={uid}
+          presets={allPresets} recentLogs={recentLogs} favoriteIds={favoriteIds} />
       )}
 
       {showCreateModal && uid && (
@@ -1272,6 +1409,19 @@ export default function QuickAddPage() {
         </div>
       )}
 
+      {/* "Sửa" lands here so forgotten exercises can be added from the grid —
+          without this, nothing says the draft is an old session and new
+          exercises would silently end up in it. */}
+      {editingLogId && (
+        <div data-testid="editing-banner" className="mb-3 flex items-center justify-between gap-2 bg-primary-light text-primary text-xs font-bold px-3 py-2 rounded-xl">
+          <span>✏️ Đang sửa buổi tập{draft.startedAt ? ` ngày ${draft.startedAt.getDate()}/${draft.startedAt.getMonth() + 1}` : ''} ({draft.exercises.length} bài)</span>
+          <div className="flex items-center gap-3 shrink-0">
+            <button onClick={() => setShowModal(true)} className="underline">Mở</button>
+            <button onClick={cancelEdit} className="underline">Huỷ sửa</button>
+          </div>
+        </div>
+      )}
+
       {/* Compact header */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
@@ -1304,11 +1454,35 @@ export default function QuickAddPage() {
             <p className="font-bold text-text-main text-xs truncate">{todayDay.nameVi}</p>
             <p className="text-xs text-text-secondary truncate">{todayDay.focusVi}</p>
           </div>
+          {todayDay.exercises.length > 0 && (
+            <button data-testid="start-program-day"
+              onClick={() => {
+                if (draft.exercises.length > 0 && !confirm('Thay buổi tập đang ghi dở bằng buổi trong chương trình?')) return;
+                setDraftFromExercises(programDayToEntries(todayDay, allPresets, recentLogs));
+                navigate('/session');
+              }}
+              className="flex items-center gap-1 bg-primary text-white text-xs font-bold px-3 py-2 rounded-xl flex-shrink-0">
+              <Play size={12} /> Tập
+            </button>
+          )}
         </div>
       )}
 
       {/* Recovery nudge — only renders once a rest day is actually worth suggesting */}
       <RecoveryBanner recentLogs={recentLogs} todayDateStr={todayDateStr} />
+
+      {/* Monthly recap nudge — first 7 days of a month, if last month has sessions */}
+      {recapYm && (
+        <button onClick={() => navigate(`/stats/monthly?m=${recapYm}`)} data-testid="monthly-recap-banner"
+          className="w-full flex items-center gap-3 bg-primary-light border border-primary/30 rounded-xl px-3 py-2.5 mb-3 text-left">
+          <span className="text-xl">📅</span>
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-text-main text-sm truncate">Báo cáo {ymLabel(recapYm).toLowerCase()} đã sẵn sàng</p>
+            <p className="text-xs text-text-secondary truncate">Xem lại số buổi, kỷ lục mới và so với tháng trước</p>
+          </div>
+          <ChevronRight size={16} className="text-primary flex-shrink-0" />
+        </button>
+      )}
 
       {/* Weekly plan score: this week vs last week + breakdown + tip */}
       <WeeklyPlanCard logs={recentLogs} profile={profile} />
@@ -1319,6 +1493,18 @@ export default function QuickAddPage() {
 
       {/* Muscle recovery — which groups are ready to train today */}
       <MuscleRecoveryCard recentLogs={recentLogs} />
+
+      {/* Generated home dumbbell session for today's recovered groups */}
+      <DailyWorkoutCard
+        recentLogs={recentLogs}
+        todayDateStr={todayDateStr}
+        hasDraft={draft.exercises.length > 0}
+        trainedToday={!!todayLog}
+        onStart={(exercises) => {
+          setDraftFromExercises(exercises);
+          setShowModal(true);
+        }}
+      />
 
       {/* Goals strip */}
       <GoalsStrip
@@ -1467,18 +1653,36 @@ export default function QuickAddPage() {
           />
         </div>
       )}
+      {/* v2.35.0 — interval timer entry point (HIIT/Tabata/EMOM). */}
+      <button onClick={() => navigate('/timer')} data-testid="open-interval-timer"
+        className="w-full mt-3 mb-3 flex items-center gap-3 bg-card border border-border rounded-2xl p-3 text-left hover:border-primary/40 transition-colors">
+        <span className="text-2xl flex-shrink-0">⏱️</span>
+        <div className="min-w-0 flex-1">
+          <p className="font-bold text-text-main text-sm">Hẹn giờ HIIT / Tabata / EMOM</p>
+          <p className="text-xs text-text-secondary truncate">Đếm giờ tập–nghỉ có tiếng bíp, tự ghi vào buổi tập</p>
+        </div>
+        <ChevronRight size={16} className="text-text-secondary flex-shrink-0" />
+      </button>
       {!activeState && recommendedTemplates.length > 0 && (
         <ProgramSuggestionCard templates={recommendedTemplates} />
       )}
 
       {draft.exercises.length > 0 && (
-        <div className="fixed bottom-16 md:bottom-6 left-0 right-0 md:left-56 lg:left-60 max-w-md md:max-w-3xl lg:max-w-5xl mx-auto px-4 z-40">
+        <div className="fixed bottom-16 md:bottom-6 left-0 right-0 md:left-56 lg:left-60 max-w-md md:max-w-3xl lg:max-w-5xl mx-auto px-4 z-40 flex gap-2">
+          {!editingLogId && (
+            <button onClick={() => navigate('/session')} data-testid="open-guided-session"
+              className="px-4 bg-card border-2 border-primary text-primary font-black text-sm rounded-2xl shadow-lg flex items-center gap-1.5 flex-shrink-0">
+              <Play size={16} /> Tập
+            </button>
+          )}
           <button onClick={() => setShowModal(true)}
-            className="w-full py-4 bg-primary text-white font-black text-base rounded-2xl shadow-lg shadow-primary/40 flex items-center justify-center gap-3">
-            <span className="font-mono text-sm font-bold bg-white/15 px-2.5 py-1 rounded-lg tabular-nums">
-              ⏱ {formatElapsedClock(elapsedSeconds)}
-            </span>
-            <span>Log workout ({draft.exercises.length} bài)</span>
+            className="flex-1 min-w-0 py-4 bg-primary text-white font-black text-base rounded-2xl shadow-lg shadow-primary/40 flex items-center justify-center gap-3">
+            {!editingLogId && (
+              <span className="font-mono text-sm font-bold bg-white/15 px-2.5 py-1 rounded-lg tabular-nums">
+                ⏱ {formatElapsedClock(elapsedSeconds)}
+              </span>
+            )}
+            <span>{editingLogId ? 'Xem & lưu thay đổi' : 'Log workout'} ({draft.exercises.length} bài)</span>
             <ChevronRight size={20} />
           </button>
         </div>
