@@ -5,6 +5,11 @@ import { useUserStore } from '../stores/userStore';
 import { useProgramStore } from '../stores/programStore';
 import { PROGRAM_TEMPLATES, DIFFICULTY_LABELS } from '../constants/programTemplates';
 import { findProgramById, removeCustomProgram } from '../lib/customProgram';
+import { programDayToEntries } from '../lib/guidedSession';
+import { SYSTEM_PRESETS } from '../constants/exercises';
+import { getCustomPresets } from '../services/customExerciseService';
+import { useWorkoutStore } from '../stores/workoutStore';
+import { ProgramDay } from '../types/program';
 
 const DIFFICULTY_COLORS: Record<string, { text: string; bg: string }> = {
   beginner:     { text: '#059669', bg: '#ECFDF5' },
@@ -28,6 +33,7 @@ export default function ProgramDetailPage() {
   const [activating, setActivating] = useState(false);
   const [advancing, setAdvancing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [startingDay, setStartingDay] = useState(false);
   const [toast, setToast] = useState('');
   // Ref (not state) holds the pending timer so a fast second toast can clear
   // the first toast's timeout before it fires and clears the newer message.
@@ -76,6 +82,22 @@ export default function ProgramDetailPage() {
     } finally {
       setActivating(false);
     }
+  };
+
+  // Loads one day into the draft and opens the guided session. Works without
+  // activating the program, so a single day can be tried out first.
+  const handleTrainDay = async (day: ProgramDay) => {
+    if (!uid || startingDay) return;
+    const store = useWorkoutStore.getState();
+    if (store.draft.exercises.length > 0 && !confirm('Thay buổi tập đang ghi dở bằng buổi này?')) return;
+    setStartingDay(true);
+    // Both only refine the entries (category, last weight) — train regardless.
+    const [custom] = await Promise.all([
+      program.isCustom ? getCustomPresets(uid).catch(() => []) : [],
+      store.recentLogs.length === 0 ? store.loadRecentLogs(uid).catch(() => {}) : undefined,
+    ]);
+    store.setDraftFromExercises(programDayToEntries(day, [...SYSTEM_PRESETS, ...custom], useWorkoutStore.getState().recentLogs));
+    navigate('/session');
   };
 
   const handleAdvanceDay = async () => {
@@ -228,6 +250,12 @@ export default function ProgramDetailPage() {
                       </div>
                     ))}
                   </div>
+                  {day.exercises.length > 0 && (
+                    <button onClick={() => handleTrainDay(day)} disabled={startingDay}
+                      className="w-full mt-2 py-3 bg-primary text-white font-black text-sm rounded-xl flex items-center justify-center gap-2 disabled:opacity-50">
+                      <Play size={16} /> Tập buổi này
+                    </button>
+                  )}
                 </div>
               )}
             </div>

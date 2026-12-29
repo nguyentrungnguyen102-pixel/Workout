@@ -176,3 +176,19 @@ describe('finalizeCustomProgram', () => {
     expect(result.days[0].nameVi).toBe('Buổi X');
   });
 });
+
+describe('minutes stored by the pre-v2.41.0 builder', () => {
+  const legacy = {
+    ...createEmptyCustomProgram(), id: 'old', minutesInSeconds: undefined,
+    days: [{ ...createEmptyCustomDay(1), exercises: [
+      { presetId: 'running', nameVi: 'Chạy bộ', sets: 1, durationSeconds: 30, unit: 'minutes' as const },
+      { presetId: 'plank', nameVi: 'Plank', sets: 3, durationSeconds: 45, unit: 'seconds' as const },
+    ] }],
+  };
+  it('are converted once on read, and only for the minutes unit', () => {
+    const fixed = findProgramById('old', [], [legacy])!;
+    expect(fixed.days[0].exercises.map((e) => e.durationSeconds)).toEqual([1800, 45]);
+    expect(findProgramById('old', [], [fixed])).toBe(fixed);
+    expect(legacy.days[0].exercises[0].durationSeconds).toBe(30);
+  });
+});

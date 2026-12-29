@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Pause, Play, Square, Volume2, VolumeX, Minus, Plus, RotateCcw } from 'lucide-react';
 import { useWorkoutStore } from '../stores/workoutStore';
 import { SYSTEM_PRESETS } from '../constants/exercises';
+import { useSessionCues, vibrate } from '../hooks/useSessionCues';
 import {
   INTERVAL_PRESETS, IntervalConfig, LIMITS, buildSchedule, totalDurationSec, workDurationSec,
   timerStateAt, workDoneSec, completedRounds, formatClock, describeConfig, normalizeConfig,
@@ -18,17 +19,12 @@ import {
 type Phase = 'setup' | 'running' | 'paused' | 'done';
 
 const HIIT_PRESET = SYSTEM_PRESETS.find((p) => p.id === 'hiit_interval')!;
-const SOUND_KEY = 'intervalTimerSound';
 
 const KIND_STYLE: Record<SegmentKind, { label: string; bg: string; text: string }> = {
   prep: { label: 'CHUẨN BỊ', bg: 'bg-sky-600', text: 'text-white' },
   work: { label: 'TẬP', bg: 'bg-primary', text: 'text-white' },
   rest: { label: 'NGHỈ', bg: 'bg-success', text: 'text-white' },
 };
-
-function readSoundPref(): boolean {
-  try { return localStorage.getItem(SOUND_KEY) !== '0'; } catch { return true; }
-}
 
 interface StepperProps {
   label: string;
@@ -68,14 +64,12 @@ export default function IntervalTimerPage() {
   const [presetId, setPresetId] = useState('tabata');
   const [config, setConfig] = useState<IntervalConfig>(INTERVAL_PRESETS[0].config);
   const [phase, setPhase] = useState<Phase>('setup');
-  const [soundOn, setSoundOn] = useState(readSoundPref);
+  const { soundOn, toggleSound, ensureAudio, beep, requestWakeLock, releaseWakeLock } = useSessionCues();
   const [now, setNow] = useState(() => Date.now());
 
   // Elapsed = accumulated (from previous run legs) + (now - runStart).
   const accMsRef = useRef(0);
   const runStartRef = useRef<number | null>(null);
-  const audioRef = useRef<AudioContext | null>(null);
-  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const lastCueRef = useRef<{ index: number; remaining: number }>({ index: -2, remaining: -1 });
 
   const schedule = useMemo(() => buildSchedule(config), [config]);
@@ -83,43 +77,6 @@ export default function IntervalTimerPage() {
   const elapsedMs = accMsRef.current + (phase === 'running' && runStartRef.current !== null ? now - runStartRef.current : 0);
   const state = timerStateAt(schedule, elapsedMs);
   const norm = normalizeConfig(config);
-
-  // ---- sound / vibration --------------------------------------------------
-  const beep = useCallback((freq: number, ms: number) => {
-    if (!soundOn) return;
-    const ctx = audioRef.current;
-    if (!ctx) return;
-    try {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = freq;
-      osc.type = 'sine';
-      gain.gain.setValueAtTime(0.25, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + ms / 1000);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + ms / 1000);
-    } catch { /* audio unavailable — silent fallback */ }
-  }, [soundOn]);
-
-  const vibrate = (pattern: number | number[]) => {
-    try { navigator.vibrate?.(pattern); } catch { /* unsupported */ }
-  };
-
-  // ---- wake lock (keep screen on while running) ---------------------------
-  const requestWakeLock = useCallback(async () => {
-    try {
-      if ('wakeLock' in navigator && !wakeLockRef.current) {
-        wakeLockRef.current = await navigator.wakeLock.request('screen');
-        wakeLockRef.current.addEventListener('release', () => { wakeLockRef.current = null; });
-      }
-    } catch { /* denied / unsupported — timer still works */ }
-  }, []);
-
-  const releaseWakeLock = useCallback(() => {
-    wakeLockRef.current?.release().catch(() => {});
-    wakeLockRef.current = null;
-  }, []);
 
   // ---- ticking -------------------------------------------------------------
   useEffect(() => {
@@ -163,22 +120,7 @@ export default function IntervalTimerPage() {
     }
   }, [phase, state.finished, state.index, state.remainingSec, state.segment?.kind, total, beep, releaseWakeLock]);
 
-  useEffect(() => () => {
-    releaseWakeLock();
-    audioRef.current?.close().catch(() => {});
-  }, [releaseWakeLock]);
-
   // ---- controls -----------------------------------------------------------
-  const ensureAudio = () => {
-    try {
-      if (!audioRef.current) {
-        const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (Ctor) audioRef.current = new Ctor();
-      }
-      audioRef.current?.resume().catch(() => {});
-    } catch { /* ignore */ }
-  };
-
   const start = () => {
     ensureAudio();
     setConfig(norm);
@@ -218,14 +160,6 @@ export default function IntervalTimerPage() {
     accMsRef.current = 0;
     runStartRef.current = null;
     setPhase('setup');
-  };
-
-  const toggleSound = () => {
-    setSoundOn((v) => {
-      const next = !v;
-      try { localStorage.setItem(SOUND_KEY, next ? '1' : '0'); } catch { /* ignore */ }
-      return next;
-    });
   };
 
   const choosePreset = (id: string) => {

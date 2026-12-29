@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { X, ChevronRight, Flame, Target, ChevronDown, ChevronUp, Plus, Trash2, Search, Info, Star, ArrowLeftRight } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { X, ChevronRight, Flame, Target, ChevronDown, ChevronUp, Plus, Trash2, Search, Info, Star, ArrowLeftRight, Play, Minus } from 'lucide-react';
 import { useUserStore } from '../stores/userStore';
 import { nextHeavierWeight, normalizeDumbbellWeights, weightChipsFor } from '../lib/dumbbellSet';
 import { useWorkoutStore } from '../stores/workoutStore';
@@ -25,6 +25,8 @@ import {
   findPreviousEntry, formatEntryShort, formatShortDate as formatPrevDate, compareWithPrevious,
   RPE_VALUES, RPE_LABELS, rpeHint,
 } from '../lib/previousPerformance';
+import { isContinuous, programDayToEntries, sessionProgress, targetSets } from '../lib/guidedSession';
+import { useElapsedSeconds } from '../hooks/useElapsedSeconds';
 import WeeklyPlanCard from '../components/WeeklyPlanCard';
 import QuoteBanner from '../components/QuoteBanner';
 import ExerciseIcon from '../components/ExerciseIcon';
@@ -43,24 +45,6 @@ function normalize(s: string): string {
 function toLocalInput(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-// Live "0:12:34" workout clock (Strong/Hevy-style) while a session is being
-// built — ticks every second from draft.startedAt, resets to 0 once the
-// draft is cleared (active=false) so it doesn't keep counting a stale time.
-function useElapsedSeconds(startedAt: Date | null, active: boolean): number {
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    if (!active || !startedAt) {
-      setElapsed(0);
-      return;
-    }
-    const tick = () => setElapsed(Math.round((Date.now() - startedAt.getTime()) / 1000));
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [active, startedAt]);
-  return elapsed;
 }
 
 type Category = 'all' | 'favorites' | 'strength' | 'core' | 'dumbbell' | 'cardio' | 'mobility' | 'recovery' | 'sport';
@@ -581,6 +565,21 @@ function WorkoutSummaryModal({ onClose, uid, presets, recentLogs, favoriteIds }:
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
+                  {!isContinuous(ex) && (
+                    <div className="flex items-center gap-1.5">
+                      <button type="button" aria-label={`Bớt hiệp ${ex.name}`} disabled={targetSets(ex) <= 1}
+                        onClick={() => updateExercise(ex.presetId, { sets: targetSets(ex) - 1 })}
+                        className="w-7 h-7 rounded-lg bg-card-2 border border-border flex items-center justify-center text-text-main disabled:opacity-40">
+                        <Minus size={12} />
+                      </button>
+                      <span className="text-sm font-bold text-text-main tabular-nums">{targetSets(ex)} hiệp</span>
+                      <button type="button" aria-label={`Thêm hiệp ${ex.name}`}
+                        onClick={() => updateExercise(ex.presetId, { sets: targetSets(ex) + 1 })}
+                        className="w-7 h-7 rounded-lg bg-card-2 border border-border flex items-center justify-center text-text-main">
+                        <Plus size={12} />
+                      </button>
+                    </div>
+                  )}
                   {ex.unit === 'reps' && (
                     <div className="flex items-center gap-2 flex-1">
                       <label className="text-xs text-text-secondary">Số lượng:</label>
@@ -708,6 +707,12 @@ function WorkoutSummaryModal({ onClose, uid, presets, recentLogs, favoriteIds }:
       )}
 
       <div className="px-4 py-4 border-t border-border bg-card">
+        {!editingLogId && draft.exercises.length > 0 && !sessionProgress(draft.exercises, draft.doneSets).complete && (
+          <button onClick={() => navigate('/session')} data-testid="summary-guided-session"
+            className="w-full py-3 mb-2 border-2 border-primary text-primary font-black text-sm rounded-2xl flex items-center justify-center gap-2">
+            <Play size={16} /> Tập theo hướng dẫn từng hiệp
+          </button>
+        )}
         <button onClick={handleLog} disabled={isLogging || draft.exercises.length === 0}
           className="w-full py-4 bg-primary text-white font-black text-base rounded-2xl disabled:opacity-50 shadow-lg shadow-primary/30 transition-opacity">
           {isLogging
@@ -1149,7 +1154,9 @@ export default function QuickAddPage() {
   const { activeState, loadActiveProgram, getTodayDay } = useProgramStore();
   const [activeCategory, setActiveCategory] = useState<Category>('all');
   const [q, setQ] = useState('');
-  const [showModal, setShowModal] = useState(false);
+  const location = useLocation();
+  // Coming back from the guided session goes straight to review & save.
+  const [showModal, setShowModal] = useState(() => location.state?.openSummary === true && draft.exercises.length > 0);
   const [customPresets, setCustomPresets] = useState<WorkoutPreset[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [prToast, setPrToast] = useState('');
@@ -1187,6 +1194,11 @@ export default function QuickAddPage() {
     loadActiveProgram(uid);
     getCustomPresets(uid).then(setCustomPresets).catch(() => {});
   }, [uid]);
+
+  // One-shot: a reload must not reopen the summary.
+  useEffect(() => {
+    if (location.state?.openSummary) navigate('/', { replace: true, state: null });
+  }, [location.state, navigate]);
 
   const todayDay = getTodayDay(profile?.customPrograms);
   const firstName = profile?.displayName?.split(' ').pop() || 'bạn';
@@ -1442,6 +1454,17 @@ export default function QuickAddPage() {
             <p className="font-bold text-text-main text-xs truncate">{todayDay.nameVi}</p>
             <p className="text-xs text-text-secondary truncate">{todayDay.focusVi}</p>
           </div>
+          {todayDay.exercises.length > 0 && (
+            <button data-testid="start-program-day"
+              onClick={() => {
+                if (draft.exercises.length > 0 && !confirm('Thay buổi tập đang ghi dở bằng buổi trong chương trình?')) return;
+                setDraftFromExercises(programDayToEntries(todayDay, allPresets, recentLogs));
+                navigate('/session');
+              }}
+              className="flex items-center gap-1 bg-primary text-white text-xs font-bold px-3 py-2 rounded-xl flex-shrink-0">
+              <Play size={12} /> Tập
+            </button>
+          )}
         </div>
       )}
 
@@ -1645,9 +1668,15 @@ export default function QuickAddPage() {
       )}
 
       {draft.exercises.length > 0 && (
-        <div className="fixed bottom-16 md:bottom-6 left-0 right-0 md:left-56 lg:left-60 max-w-md md:max-w-3xl lg:max-w-5xl mx-auto px-4 z-40">
+        <div className="fixed bottom-16 md:bottom-6 left-0 right-0 md:left-56 lg:left-60 max-w-md md:max-w-3xl lg:max-w-5xl mx-auto px-4 z-40 flex gap-2">
+          {!editingLogId && (
+            <button onClick={() => navigate('/session')} data-testid="open-guided-session"
+              className="px-4 bg-card border-2 border-primary text-primary font-black text-sm rounded-2xl shadow-lg flex items-center gap-1.5 flex-shrink-0">
+              <Play size={16} /> Tập
+            </button>
+          )}
           <button onClick={() => setShowModal(true)}
-            className="w-full py-4 bg-primary text-white font-black text-base rounded-2xl shadow-lg shadow-primary/40 flex items-center justify-center gap-3">
+            className="flex-1 min-w-0 py-4 bg-primary text-white font-black text-base rounded-2xl shadow-lg shadow-primary/40 flex items-center justify-center gap-3">
             {!editingLogId && (
               <span className="font-mono text-sm font-bold bg-white/15 px-2.5 py-1 rounded-lg tabular-nums">
                 ⏱ {formatElapsedClock(elapsedSeconds)}

@@ -13,6 +13,7 @@ import { todayString, yesterdayString } from '../lib/date';
 import { aggregateExercises } from '../lib/dayTimeline';
 import { exerciseMinutes } from '../lib/energy';
 import { loadPersistedDraft, savePersistedDraft } from '../lib/draftPersistence';
+import { applyProgress } from '../lib/guidedSession';
 import { copyEntryForRepeat } from '../lib/previousPerformance';
 
 interface WorkoutStore {
@@ -42,6 +43,10 @@ interface WorkoutStore {
   setDraftFromExercises: (exercises: ExerciseEntry[]) => void;
   startEditLog: (log: WorkoutLog) => void;
   cancelEdit: () => void;
+  // Guided session: finished sets of one exercise (0 clears it).
+  setDoneSets: (presetId: string, count: number) => void;
+  // Keeps only what was actually done, ready for the summary modal.
+  finishGuidedSession: () => void;
   setIntensity: (intensity: Intensity) => void;
   setNotes: (notes: string) => void;
   setLocation: (location: string) => void;
@@ -64,6 +69,13 @@ const emptyDraft = (): DraftWorkout => ({
   notes: '',
   location: '',
 });
+
+function withoutKey(map: Record<string, number> | undefined, key: string): Record<string, number> | undefined {
+  if (!map || !(key in map)) return map;
+  const next = { ...map };
+  delete next[key];
+  return next;
+}
 
 // Merge exercises from multiple logs (deduplicated by presetId, keep most recent)
 function mergeExercises(logs: WorkoutLog[]): WorkoutLog['exercises'] {
@@ -112,6 +124,7 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     set((s) => ({
       draft: {
         ...s.draft,
+        doneSets: withoutKey(s.draft.doneSets, presetId),
         exercises: s.draft.exercises.filter((e) => e.presetId !== presetId),
       },
     })),
@@ -138,7 +151,8 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
       if (entry.presetId !== oldPresetId && s.draft.exercises.some((e) => e.presetId === entry.presetId)) return s;
       const exercises = s.draft.exercises.slice();
       exercises[idx] = entry;
-      return { draft: { ...s.draft, exercises } };
+      const doneSets = entry.presetId === oldPresetId ? s.draft.doneSets : withoutKey(s.draft.doneSets, oldPresetId);
+      return { draft: { ...s.draft, exercises, doneSets } };
     }),
 
   setDraftFromLog: (log) =>
@@ -191,6 +205,17 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => ({
     }),
 
   cancelEdit: () => set({ editingLogId: null, draft: emptyDraft(), draftResumed: false }),
+
+  setDoneSets: (presetId, count) =>
+    set((s) => ({
+      draft: {
+        ...s.draft,
+        doneSets: count > 0 ? { ...s.draft.doneSets, [presetId]: count } : withoutKey(s.draft.doneSets, presetId),
+      },
+    })),
+
+  finishGuidedSession: () =>
+    set((s) => ({ draft: { ...s.draft, exercises: applyProgress(s.draft.exercises, s.draft.doneSets) } })),
 
   setIntensity: (intensity) =>
     set((s) => ({ draft: { ...s.draft, intensity } })),

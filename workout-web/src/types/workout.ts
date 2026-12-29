@@ -73,4 +73,7 @@ export interface DraftWorkout {
   intensity: Intensity;
   notes: string;
   location: string;
+  // Finished sets per presetId in the guided session (lib/guidedSession.ts).
+  // Draft-only: never written to a saved log.
+  doneSets?: Record<string, number>;
 }

@@ -240,6 +240,106 @@ flow('Bài tạ mới tìm được không dấu + có hướng dẫn; tiến đ
   await h.shot('progress');
 });
 
+flow('Dẫn tập: ngày chương trình → từng hiệp → reload giữ tiến độ → kết thúc sớm → lưu', PHONE, async (h) => {
+  const { page } = h;
+  await h.go('/programs/dumbbell_home_3x');
+  await page.locator('button', { hasText: /\d+ bài/ }).first().click();
+  await h.btn('Tập buổi này').click();
+  await page.getByTestId('guided-session').waitFor();
+  const [, total] = (await page.getByTestId('guided-progress').innerText()).match(/0\/(\d+)/);
+  assert.ok(Number(total) >= 6);
+  await h.noOverflow('dẫn tập');
+  await h.shot('guided');
+  const name = await page.locator('h1').innerText();
+  await h.btn('Xong hiệp 1').click();
+  await h.btn('Xong hiệp 2').click();
+  await h.btn('Hoàn tác').click();
+  assert.match(await page.getByTestId('guided-set').innerText(), /Hiệp 2\//);
+  await page.reload();
+  await page.getByTestId('guided-session').waitFor();
+  assert.match(await page.getByTestId('guided-progress').innerText(), /^1\//, 'reload phải giữ tiến độ');
+  await h.btn('Tăng').click();
+  await h.btn('Để sau').click();
+  assert.notEqual(await page.locator('h1').innerText(), name);
+  await h.btn('Kết thúc sớm & lưu').click();
+  await h.btn('Lưu buổi tập (1 bài)').click();
+  await page.clock.runFor(1500);
+  const saved = (await h.logs()).find((l) => l.date === '2026-12-03');
+  assert.equal(saved.exercises.length, 1);
+  assert.equal(saved.exercises[0].sets, 1);
+  assert.equal(saved.exercises[0].name, name);
+  assert.equal(saved.doneSets, undefined);
+  await h.go('/session');
+  await h.see('Chưa có bài nào để tập');
+});
+
+flow('Dẫn tập: bài giữ giây tự đếm, thêm hiệp, xong cả buổi, reload không mở lại màn lưu', PHONE, async (h) => {
+  const { page } = h;
+  await h.go('/');
+  await h.search('plank');
+  await page.getByText('Plank', { exact: true }).last().click();
+  await page.evaluate(() => window.scrollTo(0, 600));
+  await page.getByTestId('open-guided-session').click();
+  await page.getByTestId('guided-session').waitFor();
+  assert.equal(await page.evaluate(() => window.scrollY), 0, 'phải mở từ đầu trang');
+  await h.btn('Thêm hiệp').click();
+  assert.match(await page.getByTestId('guided-set').innerText(), /Hiệp 1\/2/);
+  await h.btn(/Đếm giờ 60 giây/).click();
+  await h.see('VÀO TƯ THẾ');
+  await page.clock.runFor(6000);
+  await h.see('GIỮ!');
+  await h.shot('guided-countdown');
+  await h.btn('Dừng đếm giờ').click();
+  await page.clock.runFor(90_000);
+  assert.match(await page.getByTestId('guided-progress').innerText(), /^0\/2/, 'dừng thì không được tính hiệp');
+  await h.btn(/Đếm giờ/).click();
+  await page.clock.runFor(66_000);
+  assert.match(await page.getByTestId('guided-progress').innerText(), /^1\/2/, 'đếm hết giờ tính đúng 1 hiệp');
+  await h.btn('Xong hiệp 2').click();
+  await h.see('Xong cả buổi!');
+  await h.shot('guided-done');
+  await h.btn('Xem lại & lưu buổi tập').click();
+  await h.see('Lưu buổi tập');
+  await page.reload();
+  await h.see('Đã khôi phục buổi tập dang dở');
+  assert.equal(await h.btn(/Lưu buổi tập \(/).count(), 0);
+  await page.getByRole('button', { name: 'Xem lại', exact: true }).click();
+  await h.btn('Thêm hiệp Plank').click();
+  await h.see('3 hiệp');
+  await h.btn(/Lưu buổi tập \(1 bài\)/).click();
+  await page.clock.runFor(1500);
+  const saved = (await h.logs()).find((l) => l.date === '2026-12-03');
+  assert.deepEqual([saved.exercises[0].sets, saved.exercises[0].durationSeconds], [3, 60]);
+});
+
+flow('Dẫn tập: không đụng vào buổi đang sửa', PHONE, async (h) => {
+  await h.go('/history/dec2');
+  await h.btn('Sửa buổi tập').click();
+  await h.page.getByTestId('editing-banner').waitFor();
+  assert.equal(await h.page.getByTestId('open-guided-session').count(), 0);
+  await h.page.evaluate(() => { location.hash = '#/session'; });
+  await h.see('Bạn đang sửa một buổi tập cũ');
+});
+
+flow('Tạo chương trình: nhập phút lưu đúng giây, hiện đúng phút', PHONE, async (h) => {
+  const { page } = h;
+  await h.go('/programs/builder');
+  await page.getByPlaceholder(/^VD:/).first().fill('Chạy sáng');
+  await h.btn('Thêm buổi tập').click();
+  await h.btn('Thêm bài tập').click();
+  await page.getByPlaceholder('Tìm bài tập...').fill('Chạy bộ');
+  await h.btn(/Chạy bộ/).first().click();
+  await h.btn(/^Lưu|Tạo chương trình/).last().click();
+  await page.clock.runFor(1500);
+  const [prog] = (await h.db()).users['e2e-user'].customPrograms;
+  assert.equal(prog.days[0].exercises[0].durationSeconds, 1800);
+  await h.go(`/programs/${prog.id}`);
+  await page.locator('button', { hasText: /1 bài/ }).first().click();
+  await h.see('30 phút');
+  await h.btn('Tập buổi này').click();
+  assert.match(await page.getByTestId('guided-target').innerText(), /30 phút/);
+});
+
 for (const [label, vp] of [['mobile', PHONE], ['desktop', DESKTOP]]) {
   for (const dark of [false, true]) {
     flow(`Mở mọi trang · ${label} · ${dark ? 'tối' : 'sáng'}`, vp, async (h) => {
@@ -249,7 +349,7 @@ for (const [label, vp] of [['mobile', PHONE], ['desktop', DESKTOP]]) {
         assert.ok(await h.page.evaluate(() => document.documentElement.classList.contains('dark')));
       }
       for (const r of ['/', '/stats', '/stats/records', '/stats/monthly', '/stats/exercise/db_bicep_curl', '/settings', '/settings/body',
-        '/settings/criteria', '/programs', '/programs/builder', '/programs/dumbbell_home_3x', '/timer', '/history/dec2', '/history/day/2026-12-02']) {
+        '/settings/criteria', '/programs', '/programs/builder', '/programs/dumbbell_home_3x', '/timer', '/session', '/history/dec2', '/history/day/2026-12-02']) {
         await h.go(r);
         assert.ok((await h.page.locator('#root').innerText()).length > 40, `${r}: trang trống`);
         assert.equal(await h.page.evaluate(() => location.hash), `#${r}`, `${r}: bị chuyển hướng`);
